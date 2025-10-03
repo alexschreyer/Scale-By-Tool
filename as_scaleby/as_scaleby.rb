@@ -1,5 +1,5 @@
 # ==================
-# Main file for ScaleBy
+# Main file for ScaleBy extension
 # by Alex Schreyer
 # ==================
 
@@ -55,10 +55,11 @@ module AS_Extensions
             # Get all the parameters from input dialog
             prompts = [ "Transformation to apply (object coords) " ,
                         "Image Orientation (local coords) " ,
-                        "Multiplier (scale|angle|distance) " ]
-            defaults = [ "Uniform Scaling" , "RED-GREEN (x-y)" , "2" ]
+                        "Multiplier (scale|angle|distance) " ,
+                        "Invert image?" ]
+            defaults = [ "Uniform Scaling" , "RED-GREEN (x-y)" , "2", "No" ]
             lists = [ "Uniform Scaling|Scaling in RED|Scaling in GREEN|Scaling in BLUE|Rotation about RED|Rotation about GREEN|Rotation about BLUE|Motion in RED|Motion in GREEN|Motion in BLUE" , 
-                      "RED-GREEN (x-y)|RED-BLUE (x-z)|GREEN-BLUE (y-z)" , "" ]
+                      "RED-GREEN (x-y)|RED-BLUE (x-z)|GREEN-BLUE (y-z)" , "", "No|Yes" ]
             defaults = Sketchup.read_default( @extname , __method__.to_s , defaults )
             
             res = UI.inputbox( prompts , defaults , lists , toolname )
@@ -107,6 +108,8 @@ module AS_Extensions
                         z = cen.z.to_f / gr_z_dim
 
                         scale = self.grey( ir.color_at_uv( x , z , true ) )     
+                        scale = 1.0 - scale if res[3] == 'Yes'
+                        scale = scale == 0 ? 0.01 : scale
                     
                     elsif res[1] == "GREEN-BLUE (y-z)"  # Side orientation
                         
@@ -114,13 +117,17 @@ module AS_Extensions
                         z = cen.z.to_f / gr_z_dim
 
                         scale = self.grey( ir.color_at_uv( y , z , true ) )      
+                        scale = 1.0 - scale if res[3] == 'Yes'
+                        scale = scale == 0 ? 0.01 : scale
                     
                     else  # Flat on the ground
 
                         x = cen.x.to_f / gr_x_dim
                         y = cen.y.to_f / gr_y_dim
 
-                        scale = self.grey( ir.color_at_uv( x , y , true ) )     
+                        scale = self.grey( ir.color_at_uv( x , y , true ) )  
+                        scale = 1.0 - scale if res[3] == 'Yes'
+                        scale = scale == 0 ? 0.01 : scale
                     
                     end       
                     
@@ -288,6 +295,9 @@ module AS_Extensions
                         
                         # Adjust up/down scaling direction                        
                         scale = 1 / scale if res[3] == "Increase"
+                        
+                        # Ensure scale doesn't get too close to zero
+                        scale = scale == 0 ? 0.01 : scale
 
                         # Get transformation                             
                         if res[0] == "Scaling in RED"
@@ -390,9 +400,10 @@ module AS_Extensions
             prompts = [ "MIN Extrusion (distance) " , 
                         "MAX Extrusion (distance) " , 
                         "Create New Faces " ,
-                        "Image Orientation (local coords) " ]
-            defaults = [ "0" , "1'" , "Yes" , "RED-GREEN (x-y)" ]
-            lists = [ "" , "" , "Yes|No" , "RED-GREEN (x-y)|RED-BLUE (x-z)|GREEN-BLUE (y-z)" ]
+                        "Image Orientation (local coords) " ,
+                        "Invert image?" ]
+            defaults = [ "0" , "1'" , "Yes" , "RED-GREEN (x-y)", "No" ]
+            lists = [ "" , "" , "Yes|No" , "RED-GREEN (x-y)|RED-BLUE (x-z)|GREEN-BLUE (y-z)", "No|Yes" ]
             defaults = Sketchup.read_default( @extname , __method__.to_s , defaults )
             
             res = UI.inputbox( prompts , defaults , lists , toolname )
@@ -434,21 +445,27 @@ module AS_Extensions
                         x = cen.x.to_f / gr_x_dim
                         z = cen.z.to_f / gr_z_dim
 
-                        scale = self.grey( ir.color_at_uv( x , z , true ) )                     
+                        scale = self.grey( ir.color_at_uv( x , z , true ) )    
+                        scale = 1.0 - scale if res[4] == 'Yes'
+                        scale = scale == 0 ? 0.01 : scale
                     
                     elsif res[3] == "GREEN-BLUE (y-z)"  # Side orientation
                     
                         y = cen.y.to_f / gr_y_dim
                         z = cen.z.to_f / gr_z_dim
 
-                        scale = self.grey( ir.color_at_uv( y , z , true ) )     
+                        scale = self.grey( ir.color_at_uv( y , z , true ) )   
+                        scale = 1.0 - scale if res[4] == 'Yes'
+                        scale = scale == 0 ? 0.01 : scale
                     
                     else  # Flat on the ground
                     
                         x = cen.x.to_f / gr_x_dim
                         y = cen.y.to_f / gr_y_dim
 
-                        scale = self.grey( ir.color_at_uv( x , y , true ) )      
+                        scale = self.grey( ir.color_at_uv( x , y , true ) )  
+                        scale = 1.0 - scale if res[4] == 'Yes'
+                        scale = scale == 0 ? 0.01 : scale
                     
                     end
                     
@@ -508,9 +525,10 @@ module AS_Extensions
             prompts = [ "MAX Motion in RED (x distance) " , 
                         "MAX Motion in GREEN (y distance) " , 
                         "MAX Motion in BLUE (z distance) " ,
-                        "Image Orientation (all in local coords) " ]
-            defaults = [ "0" , "0" , "1'" , "RED-GREEN (x-y)" ]
-            lists = [ "" , "" , "" , "RED-GREEN (x-y)|RED-BLUE (x-z)|GREEN-BLUE (y-z)" ]
+                        "Image Orientation (all in local coords) " ,
+                        "Invert image?" ]
+            defaults = [ "0" , "0" , "1'" , "RED-GREEN (x-y)" , "No" ]
+            lists = [ "" , "" , "" , "RED-GREEN (x-y)|RED-BLUE (x-z)|GREEN-BLUE (y-z)" , "No|Yes" ]
             defaults = Sketchup.read_default( @extname , __method__.to_s , defaults )
             
             res = UI.inputbox( prompts , defaults , lists , toolname )
@@ -559,7 +577,9 @@ module AS_Extensions
                         x = cen.x.to_f / gr_x_dim
                         z = cen.z.to_f / gr_z_dim
 
-                        scale = self.grey( ir.color_at_uv( x , z , true ) )                     
+                        scale = self.grey( ir.color_at_uv( x , z , true ) )    
+                        scale = 1.0 - scale if res[4] == 'Yes'
+                        scale = scale == 0 ? 0.01 : scale
                     
                     elsif res[3] == "GREEN-BLUE (y-z)"  # Side orientation
                     
@@ -567,6 +587,8 @@ module AS_Extensions
                         z = cen.z.to_f / gr_z_dim
 
                         scale = self.grey( ir.color_at_uv( y , z , true ) )    
+                        scale = 1.0 - scale if res[4] == 'Yes'
+                        scale = scale == 0 ? 0.01 : scale
                     
                     else  # Flat on the ground
                     
@@ -574,6 +596,8 @@ module AS_Extensions
                         y = cen.y.to_f / gr_y_dim
 
                         scale = self.grey( ir.color_at_uv( x , y , true ) )  
+                        scale = 1.0 - scale if res[4] == 'Yes'
+                        scale = scale == 0 ? 0.01 : scale
                     
                     end
 
@@ -682,7 +706,8 @@ module AS_Extensions
                     scale += y_fac * ( y_pfa * ( cen.y / gr_y_dim - 0.5)) ** y_pow  if gr_y_dim.abs > 0
                     scale += z_fac * ( z_pfa * ( cen.z / gr_z_dim - 0.5)) ** z_pow  if gr_z_dim.abs > 0
                     scale += off
-                    
+                    scale = scale == 0 ? 0.01 : scale
+
                     # Get transformation                             
                     if res[0] == "Scaling in RED"
 
@@ -829,6 +854,7 @@ module AS_Extensions
                         scale += y_fac * Math::cos( y_pfa * Math::PI * ( cen.y / gr_y_dim - 0.5)) if gr_y_dim.abs > 0
                         scale += z_fac * Math::cos( z_pfa * Math::PI * ( cen.z / gr_z_dim - 0.5)) if gr_z_dim.abs > 0
                         scale += off                        
+                        scale = scale == 0 ? 0.01 : scale
                     
                     else
                     
@@ -837,6 +863,7 @@ module AS_Extensions
                         scale += y_fac * Math::sin( y_pfa * Math::PI * ( cen.y / gr_y_dim - 0.5)) if gr_y_dim.abs > 0
                         scale += z_fac * Math::sin( z_pfa * Math::PI * ( cen.z / gr_z_dim - 0.5)) if gr_z_dim.abs > 0
                         scale += off    
+                        scale = scale == 0 ? 0.01 : scale
                     
                     end
                     

@@ -1,13 +1,13 @@
 =begin
 
-Copyright 2020-2020, Alexander C. Schreyer
+Copyright 2020-2025, Alexander C. Schreyer
 All rights reserved
 
-THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT ANY EXPRESS OR IMPLIED WARRANTIES,
-INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS FOR A PARTICULAR PURPOSE.
+THIS SOFTWARE IS PROVIDED 'AS IS' AND WITHOUT ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR OR ANY COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THIS SOFTWARE OR THE USE OR OTHER DEALINGS IN THIS SOFTWARE.
 
-License:        GPL (http://www.gnu.org/licenses/gpl.html)
+WHERE APPLICABLE, THIRD-PARTY MATERIALS AND THIRD-PARTY PLATFORMS ARE PROVIDED 'AS IS' AND THE USER OF THIS SOFTWARE ASSUMES ALL RISK AND LIABILITY REGARDING ANY USE OF (OR RESULTS OBTAINED THROUGH) THIRD-PARTY MATERIALS OR THIRD-PARTY PLATFORMS.
+
+License:        GPL (https://www.gnu.org/licenses/gpl-3.0.html)
 
 Author :        Alexander Schreyer, www.alexschreyer.net, mail@alexschreyer.net
 
@@ -15,9 +15,9 @@ Website:        https://alexschreyer.net/projects/scale-by-image-equation-tools-
 
 Name :          Scale By Tools
 
-Version:        1.1.3
+Version:        1.2
 
-Date :          7/13/2020
+Date :          10/3/2025
 
 Description :   A set of tools to scale/move/rotate several objects/faces/vertices based on an image, attractors, or a mathematical formula (power or sine/cosine).
                 
@@ -39,6 +39,9 @@ History:        1.0 (7/2/2020):
                 - Made this clearer in the dialogs, too
                 1.1.3 (7/13/2020):
                 - Fix for inch-saving bug in preferences
+                1.2 (10/3/2025):
+                - Added an option to invert images
+                - Fix for zero scale factor bug
                 
                 
 ToDo:           - Could add phase shift for sine and remove cosine
@@ -60,7 +63,7 @@ module AS_Extensions
 
   module AS_ScaleBy
   
-    @extversion           = "1.1.3"
+    @extversion           = "1.2"
     @exttitle             = "Scale By Tools"
     @extname              = "as_scaleby"
     

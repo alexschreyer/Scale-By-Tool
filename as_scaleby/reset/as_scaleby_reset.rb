@@ -1,0 +1,6 @@
+Sketchup.write_default( "as_scaleby" , "scale_by_image" , nil )
+Sketchup.write_default( "as_scaleby" , "scale_by_attractor" , nil )
+Sketchup.write_default( "as_scaleby" , "pushpull_by_image" , nil )
+Sketchup.write_default( "as_scaleby" , "vertices_by_image" , nil )
+Sketchup.write_default( "as_scaleby" , "scale_by_math_power" , nil )
+Sketchup.write_default( "as_scaleby" , "scale_by_math_sine" , nil )
