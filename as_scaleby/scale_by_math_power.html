@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Transform Objects by Power Equation</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --border: #dcdfe4;
+    --text: #1f2328;
+    --muted: #59636e;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --danger: #cf222e;
+    --red: #dc2626;
+    --green: #16a34a;
+    --blue: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    overflow: auto;
+  }
+  body {
+    margin: 0;
+    padding: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    user-select: none;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .viz-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .formula-text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .obj-count {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .viz-row {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .field-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .field-canvas {
+    width: 76px;
+    height: 76px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #ebedf0;
+    display: block;
+  }
+  .plot-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .plot-canvas {
+    width: 100%;
+    height: 76px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fafbfc;
+    display: block;
+  }
+  .viz-caption {
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .legend {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 3px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+  .field:last-child {
+    margin-bottom: 0;
+  }
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .hint {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  select, input[type="number"], input[type="text"] {
+    padding: 5px 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text);
+    background: #fff;
+    outline: none;
+  }
+  select {
+    width: 100%;
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  select:focus, input[type="number"]:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  }
+  .axis-group {
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    border-radius: 6px;
+    padding: 7px 9px;
+    margin-bottom: 8px;
+    background: #fcfcfd;
+  }
+  .axis-group.red { border-left-color: var(--red); }
+  .axis-group.green { border-left-color: var(--green); }
+  .axis-group.blue { border-left-color: var(--blue); }
+  .axis-group.inactive { opacity: 0.55; }
+  .axis-title {
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .axis-title.red { color: var(--red); }
+  .axis-title.green { color: var(--green); }
+  .axis-title.blue { color: var(--blue); }
+  .axis-cols {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .mini-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mini-field label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: ew-resize;
+  }
+  .mini-field input {
+    width: 100%;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .mult-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mult-row input[type="range"] {
+    flex: 1;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .mult-row input[type="text"] {
+    width: 82px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .error-text {
+    font-size: 11px;
+    color: var(--danger);
+    min-height: 14px;
+    margin-top: 4px;
+  }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 2px;
+  }
+  .footer-right {
+    display: flex;
+    gap: 8px;
+  }
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: #f0f2f5; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: var(--accent-hover); }
+</style>
+</head>
+<body>
+  <div class="stack">
+    <div class="card">
+      <div class="viz-header">
+        <span class="formula-text" id="formulaText">f = A(Bx)^C + D</span>
+        <span class="obj-count" id="objCount"></span>
+      </div>
+      <div class="viz-row">
+        <div class="field-wrap">
+          <canvas id="fieldCanvas" class="field-canvas" width="76" height="76"></canvas>
+          <span class="hint">XY field</span>
+        </div>
+        <div class="plot-wrap">
+          <canvas id="plotCanvas" class="plot-canvas" width="248" height="76"></canvas>
+          <div class="viz-caption">
+            <div class="legend">
+              <span><span class="dot" style="background:#dc2626"></span>x</span>
+              <span><span class="dot" style="background:#16a34a"></span>y</span>
+              <span><span class="dot" style="background:#2563eb"></span>z</span>
+            </div>
+            <span id="rangeText">u &isin; [-0.5, +0.5]</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label for="transformSelect">Transformation (object coords)</label>
+        <select id="transformSelect"></select>
+      </div>
+
+      <div class="axis-group red" id="groupX">
+        <div class="axis-title red">
+          <span>RED (x) &mdash; A(Bx)<sup>C</sup></span>
+          <span class="hint" id="hintX"></span>
+        </div>
+        <div class="axis-cols">
+          <div class="mini-field">
+            <label for="xFac" title="Drag left/right to scrub">Multiplier (A)</label>
+            <input type="number" step="0.1" id="xFac" value="1">
+          </div>
+          <div class="mini-field">
+            <label for="xPfa" title="Drag left/right to scrub">Factor (B)</label>
+            <input type="number" step="0.1" id="xPfa" value="2">
+          </div>
+          <div class="mini-field">
+            <label for="xPow" title="Drag left/right to scrub">Power (C)</label>
+            <input type="number" step="0.5" id="xPow" value="2">
+          </div>
+        </div>
+      </div>
+
+      <div class="axis-group green" id="groupY">
+        <div class="axis-title green">
+          <span>GREEN (y) &mdash; A(By)<sup>C</sup></span>
+          <span class="hint" id="hintY"></span>
+        </div>
+        <div class="axis-cols">
+          <div class="mini-field">
+            <label for="yFac" title="Drag left/right to scrub">Multiplier (A)</label>
+            <input type="number" step="0.1" id="yFac" value="1">
+          </div>
+          <div class="mini-field">
+            <label for="yPfa" title="Drag left/right to scrub">Factor (B)</label>
+            <input type="number" step="0.1" id="yPfa" value="2">
+          </div>
+          <div class="mini-field">
+            <label for="yPow" title="Drag left/right to scrub">Power (C)</label>
+            <input type="number" step="0.5" id="yPow" value="2">
+          </div>
+        </div>
+      </div>
+
+      <div class="axis-group blue" id="groupZ">
+        <div class="axis-title blue">
+          <span>BLUE (z) &mdash; A(Bz)<sup>C</sup></span>
+          <span class="hint" id="hintZ"></span>
+        </div>
+        <div class="axis-cols">
+          <div class="mini-field">
+            <label for="zFac" title="Drag left/right to scrub">Multiplier (A)</label>
+            <input type="number" step="0.1" id="zFac" value="0">
+          </div>
+          <div class="mini-field">
+            <label for="zPfa" title="Drag left/right to scrub">Factor (B)</label>
+            <input type="number" step="0.1" id="zPfa" value="0">
+          </div>
+          <div class="mini-field">
+            <label for="zPow" title="Drag left/right to scrub">Power (C)</label>
+            <input type="number" step="0.5" id="zPow" value="0">
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="offInput">Offset (D)</label>
+          <span class="hint">baseline added to f</span>
+        </div>
+        <div class="mult-row">
+          <input type="range" id="offSlider" min="-5" max="5" step="0.1" value="0">
+          <input type="text" id="offInput" value="0">
+        </div>
+      </div>
+
+      <div class="error-text" id="errorText"></div>
+    </div>
+
+    <div class="footer">
+      <button type="button" id="btnReset" title="Reset parameters to defaults">Reset</button>
+      <div class="footer-right">
+        <button type="button" id="btnCancel">Cancel</button>
+        <button type="button" class="primary" id="btnDone">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var transformSelect = document.getElementById('transformSelect');
+      var xFac = document.getElementById('xFac');
+      var xPfa = document.getElementById('xPfa');
+      var xPow = document.getElementById('xPow');
+      var yFac = document.getElementById('yFac');
+      var yPfa = document.getElementById('yPfa');
+      var yPow = document.getElementById('yPow');
+      var zFac = document.getElementById('zFac');
+      var zPfa = document.getElementById('zPfa');
+      var zPow = document.getElementById('zPow');
+      var offSlider = document.getElementById('offSlider');
+      var offInput = document.getElementById('offInput');
+      var errorText = document.getElementById('errorText');
+      var objCount = document.getElementById('objCount');
+      var formulaText = document.getElementById('formulaText');
+      var rangeText = document.getElementById('rangeText');
+      var fieldCanvas = document.getElementById('fieldCanvas');
+      var plotCanvas = document.getElementById('plotCanvas');
+
+      var inputs = [xFac, xPfa, xPow, yFac, yPfa, yPow, zFac, zPfa, zPow, offInput];
+
+      var state = {
+        defaults: ['Uniform Scaling', '1', '2', '2', '1', '2', '2', '0', '0', '0', '0'],
+        activeAxes: { x: true, y: true, z: true },
+        timer: null
+      };
+
+      function getParams() {
+        return [
+          transformSelect.value,
+          xFac.value, xPfa.value, xPow.value,
+          yFac.value, yPfa.value, yPow.value,
+          zFac.value, zPfa.value, zPow.value,
+          offInput.value
+        ];
+      }
+
+      function numVal(el) {
+        var v = parseFloat(el.value);
+        return isNaN(v) ? 0 : v;
+      }
+
+      function evalTerm(a, b, c, u) {
+        if (a === 0) return 0;
+        var val = Math.pow(b * u, c);
+        if (!isFinite(val)) return NaN;
+        return a * val;
+      }
+
+      function drawVisualization() {
+        var ax = numVal(xFac), bx = numVal(xPfa), cx = numVal(xPow);
+        var ay = numVal(yFac), by = numVal(yPfa), cy = numVal(yPow);
+        var az = numVal(zFac), bz = numVal(zPfa), cz = numVal(zPow);
+        var d  = numVal(offInput);
+
+        var terms = [];
+        if (state.activeAxes.x && ax !== 0) terms.push(ax + '(' + bx + 'x)^' + cx);
+        if (state.activeAxes.y && ay !== 0) terms.push(ay + '(' + by + 'y)^' + cy);
+        if (state.activeAxes.z && az !== 0) terms.push(az + '(' + bz + 'z)^' + cz);
+        if (d !== 0 || terms.length === 0) terms.push(String(d));
+        formulaText.textContent = 'f = ' + terms.join(' + ');
+
+        // 1. Draw 2D XY field preview
+        var fw = fieldCanvas.width;
+        var fh = fieldCanvas.height;
+        var fctx = fieldCanvas.getContext('2d');
+        var imgData = fctx.createImageData(fw, fh);
+        var vals = new Float64Array(fw * fh);
+        var minF = Infinity, maxF = -Infinity;
+
+        for (var py = 0; py < fh; py++) {
+          var uy = (fh - 1 - py) / (fh - 1) - 0.5;
+          var vy = state.activeAxes.y ? evalTerm(ay, by, cy, uy) : 0;
+          for (var px = 0; px < fw; px++) {
+            var ux = px / (fw - 1) - 0.5;
+            var vx = state.activeAxes.x ? evalTerm(ax, bx, cx, ux) : 0;
+            var f = vx + vy + d;
+            var idx = py * fw + px;
+            vals[idx] = f;
+            if (!isNaN(f) && isFinite(f)) {
+              if (f < minF) minF = f;
+              if (f > maxF) maxF = f;
+            }
+          }
+        }
+
+        var span = maxF - minF;
+        for (var i = 0; i < vals.length; i++) {
+          var v = vals[i];
+          var g = 128;
+          if (!isNaN(v) && isFinite(v)) {
+            g = span > 1e-6 ? Math.round(((v - minF) / span) * 255) : (v >= 0 ? 200 : 60);
+          } else {
+            g = 40;
+          }
+          var p = i * 4;
+          imgData.data[p] = g;
+          imgData.data[p + 1] = g;
+          imgData.data[p + 2] = g;
+          imgData.data[p + 3] = 255;
+        }
+        fctx.putImageData(imgData, 0, 0);
+
+        // 2. Draw 1D curve plot for u in [-0.5, +0.5]
+        var pw = plotCanvas.width;
+        var ph = plotCanvas.height;
+        var pctx = plotCanvas.getContext('2d');
+        pctx.clearRect(0, 0, pw, ph);
+
+        var samples = 80;
+        var series = [
+          { active: state.activeAxes.x && ax !== 0, a: ax, b: bx, c: cx, color: '#dc2626' },
+          { active: state.activeAxes.y && ay !== 0, a: ay, b: by, c: cy, color: '#16a34a' },
+          { active: state.activeAxes.z && az !== 0, a: az, b: bz, c: cz, color: '#2563eb' }
+        ];
+
+        var pMin = Math.min(0, d), pMax = Math.max(1, d);
+        series.forEach(function(s) {
+          s.pts = [];
+          for (var k = 0; k <= samples; k++) {
+            var u = (k / samples) - 0.5;
+            var yv = s.active ? (evalTerm(s.a, s.b, s.c, u) + d) : d;
+            s.pts.push(yv);
+            if (s.active && !isNaN(yv) && isFinite(yv)) {
+              if (yv < pMin) pMin = yv;
+              if (yv > pMax) pMax = yv;
+            }
+          }
+        });
+
+        var pSpan = pMax - pMin;
+        if (pSpan < 1e-6) { pMin -= 1; pMax += 1; pSpan = 2; }
+        var padT = 8, padB = 8;
+        var mapY = function(val) {
+          return padT + (1 - (val - pMin) / pSpan) * (ph - padT - padB);
+        };
+
+        // Reference center line (u = 0) and baseline (f = 0)
+        pctx.strokeStyle = '#e5e7eb';
+        pctx.lineWidth = 1;
+        pctx.beginPath();
+        pctx.moveTo(pw * 0.5, 0);
+        pctx.lineTo(pw * 0.5, ph);
+        var y0 = mapY(0);
+        if (y0 >= 0 && y0 <= ph) {
+          pctx.moveTo(0, y0);
+          pctx.lineTo(pw, y0);
+        }
+        pctx.stroke();
+
+        // Offset D dashed line
+        pctx.save();
+        pctx.setLineDash([3, 3]);
+        pctx.strokeStyle = '#9ca3af';
+        pctx.beginPath();
+        var yd = mapY(d);
+        pctx.moveTo(0, yd);
+        pctx.lineTo(pw, yd);
+        pctx.stroke();
+        pctx.restore();
+
+        // Curves
+        series.forEach(function(s) {
+          if (!s.active) return;
+          pctx.strokeStyle = s.color;
+          pctx.lineWidth = 2;
+          pctx.beginPath();
+          var penDown = false;
+          for (var k = 0; k <= samples; k++) {
+            var yv = s.pts[k];
+            if (isNaN(yv) || !isFinite(yv)) {
+              penDown = false;
+              continue;
+            }
+            var px = (k / samples) * pw;
+            var py = mapY(yv);
+            if (!penDown) {
+              pctx.moveTo(px, py);
+              penDown = true;
+            } else {
+              pctx.lineTo(px, py);
+            }
+          }
+          pctx.stroke();
+        });
+
+        rangeText.textContent = 'f \u2208 [' + pMin.toFixed(1) + ', ' + pMax.toFixed(1) + ']';
+      }
+
+      function sendUpdateImmediate() {
+        if (state.timer) {
+          clearTimeout(state.timer);
+          state.timer = null;
+        }
+        drawVisualization();
+        sketchup.update(JSON.stringify(getParams()));
+      }
+
+      function sendUpdateThrottled(delayMs) {
+        drawVisualization();
+        if (state.timer) clearTimeout(state.timer);
+        state.timer = setTimeout(function() {
+          state.timer = null;
+          sketchup.update(JSON.stringify(getParams()));
+        }, delayMs);
+      }
+
+      function syncOffsetSlider() {
+        var raw = offInput.value.trim();
+        if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(raw)) {
+          var num = parseFloat(raw);
+          if (!isNaN(num)) {
+            if (num > parseFloat(offSlider.max)) offSlider.max = Math.ceil(num * 1.5);
+            if (num < parseFloat(offSlider.min)) offSlider.min = Math.floor(num * 1.5);
+            offSlider.value = num;
+          }
+        }
+      }
+
+      function setupScrubLabel(labelEl, inputEl) {
+        var step = parseFloat(inputEl.step) || 0.1;
+        labelEl.addEventListener('mousedown', function(ev) {
+          ev.preventDefault();
+          var startX = ev.clientX;
+          var startVal = parseFloat(inputEl.value);
+          if (isNaN(startVal)) startVal = 0;
+          var moved = false;
+
+          function onMove(mv) {
+            var dx = mv.clientX - startX;
+            if (Math.abs(dx) > 2) moved = true;
+            var scale = mv.shiftKey ? step * 5 : step;
+            var next = +(startVal + Math.round(dx / 4) * scale).toFixed(3);
+            inputEl.value = String(next);
+            sendUpdateThrottled(50);
+          }
+
+          function onUp() {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+            if (moved) {
+              sendUpdateImmediate();
+            } else {
+              inputEl.focus();
+              inputEl.select();
+            }
+          }
+
+          document.addEventListener('mousemove', onMove);
+          document.addEventListener('mouseup', onUp);
+        });
+      }
+
+      window.setError = function(msg) {
+        errorText.textContent = msg || '';
+      };
+
+      window.initDialog = function(data) {
+        state.defaults = data.defaults;
+        state.activeAxes = data.active_axes || { x: true, y: true, z: true };
+        objCount.textContent = data.count + ' objects';
+
+        if (!state.activeAxes.x) {
+          document.getElementById('groupX').classList.add('inactive');
+          document.getElementById('hintX').textContent = 'flat in X';
+        }
+        if (!state.activeAxes.y) {
+          document.getElementById('groupY').classList.add('inactive');
+          document.getElementById('hintY').textContent = 'flat in Y';
+        }
+        if (!state.activeAxes.z) {
+          document.getElementById('groupZ').classList.add('inactive');
+          document.getElementById('hintZ').textContent = 'flat in Z';
+        }
+
+        transformSelect.innerHTML = '';
+        data.transforms.forEach(function(t) {
+          var opt = document.createElement('option');
+          opt.value = t;
+          opt.textContent = t;
+          transformSelect.appendChild(opt);
+        });
+
+        var p = data.params;
+        transformSelect.value = data.transforms.indexOf(p[0]) !== -1 ? p[0] : data.defaults[0];
+        xFac.value = p[1]; xPfa.value = p[2]; xPow.value = p[3];
+        yFac.value = p[4]; yPfa.value = p[5]; yPow.value = p[6];
+        zFac.value = p[7]; zPfa.value = p[8]; zPow.value = p[9];
+        offInput.value = p[10];
+
+        syncOffsetSlider();
+        drawVisualization();
+      };
+
+      transformSelect.addEventListener('change', sendUpdateImmediate);
+
+      inputs.forEach(function(el) {
+        el.addEventListener('input', function() {
+          if (el === offInput) syncOffsetSlider();
+          sendUpdateThrottled(75);
+        });
+        el.addEventListener('change', sendUpdateImmediate);
+        el.addEventListener('keydown', function(ev) {
+          if (ev.key === 'Enter') sendUpdateImmediate();
+        });
+      });
+
+      offSlider.addEventListener('input', function() {
+        offInput.value = String(offSlider.value);
+        sendUpdateThrottled(45);
+      });
+      offSlider.addEventListener('change', sendUpdateImmediate);
+
+      var miniLabels = document.querySelectorAll('.mini-field label');
+      for (var i = 0; i < miniLabels.length; i++) {
+        var lbl = miniLabels[i];
+        var target = document.getElementById(lbl.getAttribute('for'));
+        if (target) setupScrubLabel(lbl, target);
+      }
+
+      document.getElementById('btnReset').addEventListener('click', function() {
+        var d = state.defaults;
+        transformSelect.value = d[0];
+        xFac.value = d[1]; xPfa.value = d[2]; xPow.value = d[3];
+        yFac.value = d[4]; yPfa.value = d[5]; yPow.value = d[6];
+        zFac.value = d[7]; zPfa.value = d[8]; zPow.value = d[9];
+        offInput.value = d[10];
+        syncOffsetSlider();
+        sendUpdateImmediate();
+      });
+
+      document.getElementById('btnCancel').addEventListener('click', function() {
+        if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+        sketchup.cancel();
+      });
+
+      document.getElementById('btnDone').addEventListener('click', function() {
+        if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+        sketchup.done(JSON.stringify(getParams()));
+      });
+
+      document.addEventListener('DOMContentLoaded', function() {
+        sketchup.ready();
+      });
+    })();
+  </script>
+</body>
+</html>

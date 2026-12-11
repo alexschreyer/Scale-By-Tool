@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Transform Objects by Attractors</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --border: #dcdfe4;
+    --text: #1f2328;
+    --muted: #59636e;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --danger: #cf222e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    overflow: auto;
+  }
+  body {
+    margin: 0;
+    padding: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    user-select: none;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .att-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .att-title {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .att-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .plot-canvas {
+    width: 100%;
+    height: 62px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fafbfc;
+    display: block;
+    margin-bottom: 8px;
+  }
+  .att-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: 62px;
+    overflow-y: auto;
+    margin-bottom: 8px;
+  }
+  .att-empty {
+    font-size: 11px;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px 2px 8px;
+    font-size: 11px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .chip:hover {
+    border-color: var(--accent);
+  }
+  .chip-remove {
+    border: none;
+    background: transparent;
+    padding: 0 2px;
+    font-size: 13px;
+    line-height: 1;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chip-remove:hover {
+    color: var(--danger);
+    background: transparent;
+  }
+  .att-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .att-tip {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+  .field:last-child {
+    margin-bottom: 0;
+  }
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .hint {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  select, input[type="text"] {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text);
+    background: #fff;
+    outline: none;
+  }
+  select:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  }
+  .segmented-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: var(--bg);
+    padding: 3px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .segmented-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    background: var(--bg);
+    padding: 3px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    padding: 5px 6px;
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 4px;
+    cursor: pointer;
+    color: var(--muted);
+    transition: background 0.1s ease, color 0.1s ease;
+  }
+  .seg-btn.active {
+    background: #fff;
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .mult-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mult-row input[type="range"] {
+    flex: 1;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .mult-row input[type="text"] {
+    width: 92px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .error-text {
+    font-size: 11px;
+    color: var(--danger);
+    min-height: 14px;
+    margin-top: 2px;
+  }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 2px;
+  }
+  .footer-right {
+    display: flex;
+    gap: 8px;
+  }
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:hover { background: #f0f2f5; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: var(--accent-hover); }
+  button.small {
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+  <div class="stack">
+    <div class="card">
+      <div class="att-header">
+        <span class="att-title">Attractors &amp; Falloff</span>
+        <span class="att-sub" id="attSub">0 attractors</span>
+      </div>
+      <canvas id="plotCanvas" class="plot-canvas" width="320" height="62"></canvas>
+      <div class="att-chips" id="attChips"></div>
+      <div class="att-actions">
+        <button type="button" class="small" id="btnAddSelected">Add Selected</button>
+        <button type="button" class="small" id="btnRemoveSelected">Remove Selected</button>
+      </div>
+      <div class="att-tip">Move, copy, or delete attractors in SketchUp &mdash; objects update live.</div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label for="transformSelect">Transformation (object coords)</label>
+        <select id="transformSelect"></select>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="distInput">Attraction Distance</label>
+          <span class="hint">reference radius</span>
+        </div>
+        <div class="mult-row">
+          <input type="range" id="distSlider" min="1" max="100" step="0.5" value="10">
+          <input type="text" id="distInput" value="10'">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Attraction Falloff</label>
+        <div class="segmented-3" id="falloffGroup">
+          <button type="button" class="seg-btn" data-value="Root">Root</button>
+          <button type="button" class="seg-btn active" data-value="Linear">Linear</button>
+          <button type="button" class="seg-btn" data-value="Square">Square</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Effect Near Attractor</label>
+        <div class="segmented-2" id="typeGroup">
+          <button type="button" class="seg-btn active" data-value="Decrease">Smaller near (Decrease)</button>
+          <button type="button" class="seg-btn" data-value="Increase">Larger near (Increase)</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="multInput">Multiplier</label>
+          <span class="hint" id="multHint">scale factor</span>
+        </div>
+        <div class="mult-row">
+          <input type="range" id="multSlider" min="0.1" max="10" step="0.05" value="2">
+          <input type="text" id="multInput" value="2">
+        </div>
+      </div>
+
+      <div class="error-text" id="errorText"></div>
+    </div>
+
+    <div class="footer">
+      <button type="button" id="btnReset" title="Reset parameters to defaults">Reset</button>
+      <div class="footer-right">
+        <button type="button" id="btnCancel">Cancel</button>
+        <button type="button" class="primary" id="btnDone">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var plotCanvas = document.getElementById('plotCanvas');
+      var attSub = document.getElementById('attSub');
+      var attChips = document.getElementById('attChips');
+      var transformSelect = document.getElementById('transformSelect');
+      var distSlider = document.getElementById('distSlider');
+      var distInput = document.getElementById('distInput');
+      var falloffGroup = document.getElementById('falloffGroup');
+      var typeGroup = document.getElementById('typeGroup');
+      var multSlider = document.getElementById('multSlider');
+      var multInput = document.getElementById('multInput');
+      var multHint = document.getElementById('multHint');
+      var errorText = document.getElementById('errorText');
+
+      var state = {
+        falloff: 'Linear',
+        attType: 'Decrease',
+        unitSuffix: '',
+        maxMotion: 10,
+        objectCount: 0,
+        defaults: ['Uniform Scaling', "10'", 'Linear', 'Decrease', '2'],
+        prevTransform: 'Uniform Scaling',
+        timer: null
+      };
+
+      function getParams() {
+        return [
+          transformSelect.value,
+          distInput.value,
+          state.falloff,
+          state.attType,
+          multInput.value
+        ];
+      }
+
+      function drawFalloffPlot() {
+        var pw = plotCanvas.width;
+        var ph = plotCanvas.height;
+        var ctx = plotCanvas.getContext('2d');
+        ctx.clearRect(0, 0, pw, ph);
+
+        var power = state.falloff === 'Root' ? 0.5 : (state.falloff === 'Square' ? 2 : 1);
+        var isIncrease = state.attType === 'Increase';
+
+        // Plot normalized distance ratio r = d / d_att from 0 to 2.0
+        var samples = 80;
+        var pts = [];
+        var maxY = 2.5;
+        for (var i = 0; i <= samples; i++) {
+          var r = (i / samples) * 2.0;
+          var y = Math.pow(r, power);
+          if (isIncrease) {
+            y = y < 0.2 ? 5.0 : Math.min(5.0, 1.0 / y);
+          } else {
+            y = Math.min(5.0, y);
+          }
+          pts.push(y);
+          if (y > maxY && !isIncrease) maxY = y;
+        }
+        if (isIncrease) maxY = 5.0;
+
+        var padL = 8, padR = 8, padT = 8, padB = 14;
+        var plotW = pw - padL - padR;
+        var plotH = ph - padT - padB;
+        var mapX = function(r) { return padL + (r / 2.0) * plotW; };
+        var mapY = function(v) { return padT + (1 - Math.min(v, maxY) / maxY) * plotH; };
+
+        // Baseline & reference d = d_att (r = 1.0, scale = 1.0)
+        ctx.save();
+        ctx.strokeStyle = '#d1d5db';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(mapX(1.0), padT);
+        ctx.lineTo(mapX(1.0), padT + plotH);
+        ctx.moveTo(padL, mapY(1.0));
+        ctx.lineTo(padL + plotW, mapY(1.0));
+        ctx.stroke();
+        ctx.restore();
+
+        // Attractor point dot at r = 0
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(mapX(0), padT + plotH, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Curve
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (var k = 0; k <= samples; k++) {
+          var x = mapX((k / samples) * 2.0);
+          var y = mapY(pts[k]);
+          if (k === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Labels
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '10px sans-serif';
+        ctx.fillText('At attractor (d=0)', padL + 6, ph - 2);
+        ctx.fillText('d = radius', mapX(1.0) - 22, ph - 2);
+      }
+
+      function sendUpdateImmediate() {
+        if (state.timer) {
+          clearTimeout(state.timer);
+          state.timer = null;
+        }
+        drawFalloffPlot();
+        sketchup.update(JSON.stringify(getParams()));
+      }
+
+      function sendUpdateThrottled(delayMs) {
+        drawFalloffPlot();
+        if (state.timer) clearTimeout(state.timer);
+        state.timer = setTimeout(function() {
+          state.timer = null;
+          sketchup.update(JSON.stringify(getParams()));
+        }, delayMs);
+      }
+
+      function syncSliderFromInput(slider, input, isLength) {
+        var raw = input.value.trim();
+        if (isLength && state.unitSuffix && raw.slice(-state.unitSuffix.length) === state.unitSuffix) {
+          raw = raw.slice(0, -state.unitSuffix.length).trim();
+        }
+        if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(raw)) {
+          var num = parseFloat(raw);
+          if (!isNaN(num)) {
+            if (num > parseFloat(slider.max)) slider.max = Math.ceil(num * 1.5);
+            if (num < parseFloat(slider.min)) slider.min = Math.floor(num * 1.5);
+            slider.value = num;
+          }
+        }
+      }
+
+      function configureDistSlider() {
+        var maxD = Math.max(1, Math.ceil(state.maxMotion * 1.5));
+        distSlider.min = maxD <= 10 ? 0.1 : 1;
+        distSlider.max = maxD;
+        distSlider.step = maxD <= 10 ? 0.1 : Math.max(0.5, +(maxD / 100).toFixed(2));
+        syncSliderFromInput(distSlider, distInput, true);
+      }
+
+      function configureMultSlider(mode) {
+        if (mode.indexOf('Rotation') !== -1) {
+          multHint.textContent = 'angle (degrees)';
+          multSlider.min = -180;
+          multSlider.max = 180;
+          multSlider.step = 1;
+        } else if (mode.indexOf('Motion') !== -1) {
+          multHint.textContent = 'distance (SketchUp length)';
+          var maxM = Math.max(1, Math.ceil(state.maxMotion));
+          multSlider.min = -maxM;
+          multSlider.max = maxM;
+          multSlider.step = maxM <= 10 ? 0.1 : Math.max(0.5, +(maxM / 100).toFixed(2));
+        } else {
+          multHint.textContent = 'scale factor';
+          multSlider.min = 0.1;
+          multSlider.max = 10;
+          multSlider.step = 0.05;
+        }
+        syncSliderFromInput(multSlider, multInput, mode.indexOf('Motion') !== -1);
+      }
+
+      function updateSegmentedUI() {
+        var fBtns = falloffGroup.querySelectorAll('.seg-btn');
+        for (var i = 0; i < fBtns.length; i++) {
+          fBtns[i].classList.toggle('active', fBtns[i].dataset.value === state.falloff);
+        }
+        var tBtns = typeGroup.querySelectorAll('.seg-btn');
+        for (var j = 0; j < tBtns.length; j++) {
+          tBtns[j].classList.toggle('active', tBtns[j].dataset.value === state.attType);
+        }
+      }
+
+      window.setAttractors = function(list) {
+        attSub.textContent = list.length + (list.length === 1 ? ' attractor' : ' attractors') + ' \u2022 ' + state.objectCount + ' objects';
+        attChips.innerHTML = '';
+        if (list.length === 0) {
+          var empty = document.createElement('span');
+          empty.className = 'att-empty';
+          empty.textContent = "None active \u2014 select components/groups and click Add Selected.";
+          attChips.appendChild(empty);
+          return;
+        }
+        list.forEach(function(item) {
+          var chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.title = 'Click to select in SketchUp';
+
+          var txt = document.createElement('span');
+          txt.textContent = item.label;
+          chip.appendChild(txt);
+
+          chip.addEventListener('click', function() {
+            sketchup.select_attractor(String(item.pid));
+          });
+
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'chip-remove';
+          rm.textContent = '\u00d7';
+          rm.title = 'Remove attractor';
+          rm.addEventListener('click', function(ev) {
+            ev.stopPropagation();
+            sketchup.remove_attractor(String(item.pid));
+          });
+          chip.appendChild(rm);
+
+          attChips.appendChild(chip);
+        });
+      };
+
+      window.setError = function(msg) {
+        errorText.textContent = msg || '';
+      };
+
+      window.initDialog = function(data) {
+        state.objectCount = data.count;
+        state.unitSuffix = data.unit_info.unit_suffix || '';
+        state.maxMotion = data.unit_info.max_motion || 10;
+        state.defaults = data.defaults;
+
+        transformSelect.innerHTML = '';
+        data.transforms.forEach(function(t) {
+          var opt = document.createElement('option');
+          opt.value = t;
+          opt.textContent = t;
+          transformSelect.appendChild(opt);
+        });
+
+        var p = data.params;
+        transformSelect.value = data.transforms.indexOf(p[0]) !== -1 ? p[0] : data.defaults[0];
+        state.prevTransform = transformSelect.value;
+        distInput.value = p[1];
+        state.falloff = (p[2] === 'Root' || p[2] === 'Linear' || p[2] === 'Square') ? p[2] : state.defaults[2];
+        state.attType = (p[3] === 'Decrease' || p[3] === 'Increase') ? p[3] : state.defaults[3];
+        multInput.value = p[4];
+
+        updateSegmentedUI();
+        configureDistSlider();
+        configureMultSlider(transformSelect.value);
+        window.setAttractors(data.attractors || []);
+        drawFalloffPlot();
+      };
+
+      transformSelect.addEventListener('change', function() {
+        var newMode = transformSelect.value;
+        var wasMotion = state.prevTransform.indexOf('Motion') !== -1;
+        var isMotion = newMode.indexOf('Motion') !== -1;
+
+        if (wasMotion && !isMotion) {
+          var parsed = parseFloat(multInput.value);
+          multInput.value = isNaN(parsed) ? '2' : String(parsed);
+        }
+        state.prevTransform = newMode;
+        configureMultSlider(newMode);
+        sendUpdateImmediate();
+      });
+
+      distSlider.addEventListener('input', function() {
+        var valStr = String(distSlider.value);
+        distInput.value = state.unitSuffix ? (valStr + state.unitSuffix) : valStr;
+        sendUpdateThrottled(50);
+      });
+      distSlider.addEventListener('change', sendUpdateImmediate);
+      distInput.addEventListener('input', function() {
+        syncSliderFromInput(distSlider, distInput, true);
+        sendUpdateThrottled(90);
+      });
+      distInput.addEventListener('change', sendUpdateImmediate);
+      distInput.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Enter') sendUpdateImmediate();
+      });
+
+      multSlider.addEventListener('input', function() {
+        var mode = transformSelect.value;
+        var valStr = String(multSlider.value);
+        if (mode.indexOf('Motion') !== -1 && state.unitSuffix) {
+          multInput.value = valStr + state.unitSuffix;
+        } else {
+          multInput.value = valStr;
+        }
+        sendUpdateThrottled(50);
+      });
+      multSlider.addEventListener('change', sendUpdateImmediate);
+      multInput.addEventListener('input', function() {
+        var isMotion = transformSelect.value.indexOf('Motion') !== -1;
+        syncSliderFromInput(multSlider, multInput, isMotion);
+        sendUpdateThrottled(90);
+      });
+      multInput.addEventListener('change', sendUpdateImmediate);
+      multInput.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Enter') sendUpdateImmediate();
+      });
+
+      var fBtns = falloffGroup.querySelectorAll('.seg-btn');
+      for (var i = 0; i < fBtns.length; i++) {
+        fBtns[i].addEventListener('click', function() {
+          state.falloff = this.dataset.value;
+          updateSegmentedUI();
+          sendUpdateImmediate();
+        });
+      }
+
+      var tBtns = typeGroup.querySelectorAll('.seg-btn');
+      for (var j = 0; j < tBtns.length; j++) {
+        tBtns[j].addEventListener('click', function() {
+          state.attType = this.dataset.value;
+          updateSegmentedUI();
+          sendUpdateImmediate();
+        });
+      }
+
+      document.getElementById('btnAddSelected').addEventListener('click', function() {
+        sketchup.add_selected();
+      });
+
+      document.getElementById('btnRemoveSelected').addEventListener('click', function() {
+        sketchup.remove_selected();
+      });
+
+      document.getElementById('btnReset').addEventListener('click', function() {
+        var d = state.defaults;
+        transformSelect.value = d[0];
+        state.prevTransform = d[0];
+        distInput.value = d[1];
+        state.falloff = d[2];
+        state.attType = d[3];
+        multInput.value = d[4];
+        updateSegmentedUI();
+        configureDistSlider();
+        configureMultSlider(transformSelect.value);
+        sendUpdateImmediate();
+      });
+
+      document.getElementById('btnCancel').addEventListener('click', function() {
+        if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+        sketchup.cancel();
+      });
+
+      document.getElementById('btnDone').addEventListener('click', function() {
+        if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+        sketchup.done(JSON.stringify(getParams()));
+      });
+
+      document.addEventListener('DOMContentLoaded', function() {
+        sketchup.ready();
+      });
+    })();
+  </script>
+</body>
+</html>
