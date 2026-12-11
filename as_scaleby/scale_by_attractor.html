@@ -3,245 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Transform Objects by Attractors</title>
-<style>
-  :root {
-    --bg: #f4f5f7;
-    --card: #ffffff;
-    --border: #dcdfe4;
-    --text: #1f2328;
-    --muted: #59636e;
-    --accent: #2563eb;
-    --accent-hover: #1d4ed8;
-    --danger: #cf222e;
-  }
-  * { box-sizing: border-box; }
-  html, body {
-    overflow: auto;
-  }
-  body {
-    margin: 0;
-    padding: 12px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 13px;
-    color: var(--text);
-    background: var(--bg);
-    user-select: none;
-  }
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px;
-  }
-  .att-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-    margin-bottom: 6px;
-  }
-  .att-title {
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .att-sub {
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .plot-canvas {
-    width: 100%;
-    height: 62px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: #fafbfc;
-    display: block;
-    margin-bottom: 8px;
-  }
-  .att-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    max-height: 62px;
-    overflow-y: auto;
-    margin-bottom: 8px;
-  }
-  .att-empty {
-    font-size: 11px;
-    color: var(--muted);
-    font-style: italic;
-  }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 6px 2px 8px;
-    font-size: 11px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    cursor: pointer;
-  }
-  .chip:hover {
-    border-color: var(--accent);
-  }
-  .chip-remove {
-    border: none;
-    background: transparent;
-    padding: 0 2px;
-    font-size: 13px;
-    line-height: 1;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .chip-remove:hover {
-    color: var(--danger);
-    background: transparent;
-  }
-  .att-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .att-tip {
-    font-size: 10px;
-    color: var(--muted);
-    margin-top: 6px;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin-bottom: 10px;
-  }
-  .field:last-child {
-    margin-bottom: 0;
-  }
-  label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text);
-  }
-  .label-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-  }
-  .hint {
-    font-size: 11px;
-    font-weight: 400;
-    color: var(--muted);
-  }
-  select, input[type="text"] {
-    width: 100%;
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font-size: 13px;
-    color: var(--text);
-    background: #fff;
-    outline: none;
-  }
-  select:focus, input[type="text"]:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
-  }
-  .segmented-3 {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    background: var(--bg);
-    padding: 3px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-  }
-  .segmented-2 {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 4px;
-    background: var(--bg);
-    padding: 3px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-  }
-  .seg-btn {
-    border: none;
-    background: transparent;
-    padding: 5px 6px;
-    font-size: 11px;
-    font-weight: 500;
-    border-radius: 4px;
-    cursor: pointer;
-    color: var(--muted);
-    transition: background 0.1s ease, color 0.1s ease;
-  }
-  .seg-btn.active {
-    background: #fff;
-    color: var(--text);
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  }
-  .mult-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .mult-row input[type="range"] {
-    flex: 1;
-    margin: 0;
-    accent-color: var(--accent);
-    cursor: pointer;
-  }
-  .mult-row input[type="text"] {
-    width: 92px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-  .error-text {
-    font-size: 11px;
-    color: var(--danger);
-    min-height: 14px;
-    margin-top: 2px;
-  }
-  .footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-top: 2px;
-  }
-  .footer-right {
-    display: flex;
-    gap: 8px;
-  }
-  button {
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 6px 12px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: #fff;
-    color: var(--text);
-    cursor: pointer;
-  }
-  button:hover { background: #f0f2f5; }
-  button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-  button.primary:hover { background: var(--accent-hover); }
-  button.small {
-    padding: 4px 9px;
-    font-size: 11px;
-  }
-</style>
+<link rel="stylesheet" href="as_scaleby_dialog.css">
 </head>
 <body>
   <div class="stack">
@@ -250,13 +12,13 @@
         <span class="att-title">Attractors &amp; Falloff</span>
         <span class="att-sub" id="attSub">0 attractors</span>
       </div>
-      <canvas id="plotCanvas" class="plot-canvas" width="320" height="62"></canvas>
+      <canvas id="plotCanvas" class="plot-canvas compact" width="320" height="62"></canvas>
       <div class="att-chips" id="attChips"></div>
       <div class="att-actions">
         <button type="button" class="small" id="btnAddSelected">Add Selected</button>
         <button type="button" class="small" id="btnRemoveSelected">Remove Selected</button>
       </div>
-      <div class="att-tip">Move, copy, or delete attractors in SketchUp &mdash; objects update live.</div>
+      <div class="att-tip">Select components or groups in SketchUp, then click Add Selected. Move or delete attractors to update live.</div>
     </div>
 
     <div class="card">
@@ -313,6 +75,10 @@
         <button type="button" id="btnCancel">Cancel</button>
         <button type="button" class="primary" id="btnDone">Done</button>
       </div>
+    </div>
+
+    <div class="dialog-credits">
+      Extension by <a href="https://alexschreyer.net/projects/sketchup-extensions/" id="linkAuthor">Alex Schreyer</a> | <a href="#" id="linkHelp">Help &amp; About</a>
     </div>
   </div>
 
@@ -500,7 +266,7 @@
         if (list.length === 0) {
           var empty = document.createElement('span');
           empty.className = 'att-empty';
-          empty.textContent = "None active \u2014 select components/groups and click Add Selected.";
+          empty.textContent = "No attractors yet \u2014 select components or groups in SketchUp and click Add Selected.";
           attChips.appendChild(empty);
           return;
         }
@@ -663,6 +429,16 @@
       document.getElementById('btnDone').addEventListener('click', function() {
         if (state.timer) { clearTimeout(state.timer); state.timer = null; }
         sketchup.done(JSON.stringify(getParams()));
+      });
+
+      document.getElementById('linkAuthor').addEventListener('click', function(ev) {
+        ev.preventDefault();
+        sketchup.open_website();
+      });
+
+      document.getElementById('linkHelp').addEventListener('click', function(ev) {
+        ev.preventDefault();
+        sketchup.open_help();
       });
 
       document.addEventListener('DOMContentLoaded', function() {

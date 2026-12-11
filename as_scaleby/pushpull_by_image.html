@@ -3,224 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Push/Pull Faces by Image</title>
-<style>
-  :root {
-    --bg: #f4f5f7;
-    --card: #ffffff;
-    --border: #dcdfe4;
-    --text: #1f2328;
-    --muted: #59636e;
-    --accent: #2563eb;
-    --accent-hover: #1d4ed8;
-    --danger: #cf222e;
-  }
-  * { box-sizing: border-box; }
-  html, body {
-    overflow: auto;
-  }
-  body {
-    margin: 0;
-    padding: 12px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 13px;
-    color: var(--text);
-    background: var(--bg);
-    user-select: none;
-  }
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px;
-  }
-  .image-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .thumb-box {
-    width: 68px;
-    height: 68px;
-    flex-shrink: 0;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: #ebedf0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-  }
-  .thumb-box img {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    filter: grayscale(100%);
-    transition: filter 0.12s ease;
-  }
-  .thumb-box img.inverted {
-    filter: grayscale(100%) invert(100%);
-  }
-  .image-meta {
-    flex: 1;
-    min-width: 0;
-  }
-  .image-name {
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-bottom: 2px;
-  }
-  .image-sub {
-    font-size: 11px;
-    color: var(--muted);
-    margin-bottom: 8px;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin-bottom: 12px;
-  }
-  .field:last-child {
-    margin-bottom: 0;
-  }
-  label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text);
-  }
-  .label-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-  }
-  .hint {
-    font-size: 11px;
-    font-weight: 400;
-    color: var(--muted);
-  }
-  input[type="text"] {
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font-size: 13px;
-    color: var(--text);
-    background: #fff;
-    outline: none;
-  }
-  input[type="text"]:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
-  }
-  .segmented {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    background: var(--bg);
-    padding: 3px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-  }
-  .seg-btn {
-    border: none;
-    background: transparent;
-    padding: 5px 4px;
-    font-size: 11px;
-    font-weight: 500;
-    border-radius: 4px;
-    cursor: pointer;
-    color: var(--muted);
-    transition: background 0.1s ease, color 0.1s ease;
-  }
-  .seg-btn.active {
-    background: #fff;
-    color: var(--text);
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  }
-  .mult-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .mult-row input[type="range"] {
-    flex: 1;
-    margin: 0;
-    accent-color: var(--accent);
-    cursor: pointer;
-  }
-  .mult-row input[type="text"] {
-    width: 92px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-  .error-text {
-    font-size: 11px;
-    color: var(--danger);
-    min-height: 14px;
-  }
-  .check-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    padding-top: 2px;
-  }
-  .check-row input[type="checkbox"] {
-    width: 15px;
-    height: 15px;
-    accent-color: var(--accent);
-    cursor: pointer;
-  }
-  .check-row label {
-    font-weight: 500;
-    cursor: pointer;
-  }
-  .footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-top: 2px;
-  }
-  .footer-right {
-    display: flex;
-    gap: 8px;
-  }
-  button {
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 6px 12px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: #fff;
-    color: var(--text);
-    cursor: pointer;
-  }
-  button:hover {
-    background: #f0f2f5;
-  }
-  button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-  button.primary:hover {
-    background: var(--accent-hover);
-  }
-  button.small {
-    padding: 4px 10px;
-    font-size: 11px;
-  }
-</style>
+<link rel="stylesheet" href="as_scaleby_dialog.css">
 </head>
 <body>
   <div class="stack">
@@ -284,6 +67,10 @@
         <button type="button" id="btnCancel">Cancel</button>
         <button type="button" class="primary" id="btnDone">Done</button>
       </div>
+    </div>
+
+    <div class="dialog-credits">
+      Extension by <a href="https://alexschreyer.net/projects/sketchup-extensions/" id="linkAuthor">Alex Schreyer</a> | <a href="#" id="linkHelp">Help &amp; About</a>
     </div>
   </div>
 
@@ -499,6 +286,16 @@
           state.timer = null;
         }
         sketchup.done(JSON.stringify(getParams()));
+      });
+
+      document.getElementById('linkAuthor').addEventListener('click', function(ev) {
+        ev.preventDefault();
+        sketchup.open_website();
+      });
+
+      document.getElementById('linkHelp').addEventListener('click', function(ev) {
+        ev.preventDefault();
+        sketchup.open_help();
       });
 
       document.addEventListener('DOMContentLoaded', function() {

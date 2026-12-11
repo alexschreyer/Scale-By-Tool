@@ -111,29 +111,43 @@ module AS_Extensions
     end
 
 
+    MIN_SCALE_FACTOR = 0.001
+
+    # Ensure a scaling factor is finite and never zero or near-zero
+    def self.safe_scale_factor( factor )
+      return MIN_SCALE_FACTOR if factor.nil? || !factor.respond_to?( :to_f )
+      f = factor.to_f
+      return MIN_SCALE_FACTOR if f.nan? || f.infinite?
+      if f.abs < MIN_SCALE_FACTOR
+        return f < 0.0 ? -MIN_SCALE_FACTOR : MIN_SCALE_FACTOR
+      end
+      return f
+    end
+
+
     # Build transformation from type string and computed factor
     def self.build_object_transform( transform_type, factor )
       case transform_type
       when "Scaling in RED"
-        Geom::Transformation.scaling( factor, 1, 1 )
+        Geom::Transformation.scaling( self.safe_scale_factor( factor ), 1, 1 )
       when "Scaling in GREEN"
-        Geom::Transformation.scaling( 1, factor, 1 )
+        Geom::Transformation.scaling( 1, self.safe_scale_factor( factor ), 1 )
       when "Scaling in BLUE"
-        Geom::Transformation.scaling( 1, 1, factor )
+        Geom::Transformation.scaling( 1, 1, self.safe_scale_factor( factor ) )
       when "Rotation about RED"
-        Geom::Transformation.rotation( [ 0, 0, 0 ], [ 1, 0, 0 ], factor.degrees )
+        Geom::Transformation.rotation( [ 0, 0, 0 ], [ 1, 0, 0 ], factor.to_f.degrees )
       when "Rotation about GREEN"
-        Geom::Transformation.rotation( [ 0, 0, 0 ], [ 0, 1, 0 ], factor.degrees )
+        Geom::Transformation.rotation( [ 0, 0, 0 ], [ 0, 1, 0 ], factor.to_f.degrees )
       when "Rotation about BLUE"
-        Geom::Transformation.rotation( [ 0, 0, 0 ], [ 0, 0, 1 ], factor.degrees )
+        Geom::Transformation.rotation( [ 0, 0, 0 ], [ 0, 0, 1 ], factor.to_f.degrees )
       when "Motion in RED"
-        Geom::Transformation.translation( [ factor, 0, 0 ] )
+        Geom::Transformation.translation( [ factor.to_f, 0, 0 ] )
       when "Motion in GREEN"
-        Geom::Transformation.translation( [ 0, factor, 0 ] )
+        Geom::Transformation.translation( [ 0, factor.to_f, 0 ] )
       when "Motion in BLUE"
-        Geom::Transformation.translation( [ 0, 0, factor ] )
+        Geom::Transformation.translation( [ 0, 0, factor.to_f ] )
       else
-        Geom::Transformation.scaling( factor )
+        Geom::Transformation.scaling( self.safe_scale_factor( factor ) )
       end
     end
 
@@ -162,22 +176,15 @@ module AS_Extensions
     end
 
 
-    # Observer that tracks attractor additions, moves, removals, and undo/redo
+    # Observer that tracks attractor moves, removals, and undo/redo
     class AttractorEntitiesObserver < Sketchup::EntitiesObserver
       def initialize( state )
         @state = state
       end
 
-      def onElementAdded( _entities, entity )
-        return if @state[:internal_op]
-        if entity.is_a?( Sketchup::ComponentInstance ) && entity.definition.name == "A"
-          AS_ScaleBy.schedule_attractor_refresh( @state )
-        end
-      end
-
       def onElementModified( _entities, entity )
         return if @state[:internal_op]
-        if @state[:attractor_lookup][entity] || ( entity.is_a?( Sketchup::ComponentInstance ) && entity.definition.name == "A" )
+        if @state[:attractor_lookup][entity]
           AS_ScaleBy.schedule_attractor_refresh( @state )
         end
       end
@@ -314,7 +321,7 @@ module AS_Extensions
 
     # Apply precomputed per-object factors from original transforms in a single coalesced undo step
     def self.apply_object_scales( state, transform_type, factors, saved_params, force_transparent = false )
-      is_scaling = transform_type.include?( "Scaling" )
+      is_scaling = transform_type.include?( "Scaling" ) || !TRANSFORMATION_TYPES.include?( transform_type )
       mod = state[:model]
       transparent = force_transparent || state[:applied_once]
       state[:internal_op] = true
@@ -326,8 +333,11 @@ module AS_Extensions
           next unless e.valid?
 
           factor = factors[idx]
-          if is_scaling && factor.abs < 1.0e-4
-            factor = factor < 0 ? -0.001 : 0.001
+          if is_scaling
+            factor = self.safe_scale_factor( factor )
+          else
+            f = factor.respond_to?( :to_f ) ? factor.to_f : 0.0
+            factor = ( f.nan? || f.infinite? ) ? 0.0 : f
           end
 
           t = self.build_object_transform( transform_type, factor )
@@ -355,13 +365,18 @@ module AS_Extensions
       mult_str       = params[2].to_s.strip
       invert         = params[3].to_s
 
-      is_motion = transform_type.include?( "Motion" )
+      is_motion  = transform_type.include?( "Motion" )
+      is_scaling = transform_type.include?( "Scaling" ) || !TRANSFORMATION_TYPES.include?( transform_type )
 
       begin
         s_fac = is_motion ? mult_str.to_l : Float( mult_str )
       rescue ArgumentError, TypeError
         msg = is_motion ? "Enter a valid SketchUp length (e.g. 10' or 500mm)." : "Enter a valid number."
         return { :ok => false, :error => msg }
+      end
+
+      if is_scaling && ( s_fac.to_f.nan? || s_fac.to_f.infinite? || s_fac.to_f.abs < MIN_SCALE_FACTOR )
+        return { :ok => false, :error => "Multiplier cannot be 0 for scaling." }
       end
 
       grey_values = self.cached_grey_values( state, orientation )
@@ -514,33 +529,38 @@ module AS_Extensions
     end
 
 
+    # Safely check whether a Sketchup::Entities collection's parent is still valid
+    def self.entities_alive?( entities )
+      return false unless entities
+      parent = entities.parent
+      return false unless parent
+      parent.respond_to?( :valid? ) ? parent.valid? : true
+    rescue Exception
+      false
+    end
+
+
     # Reconcile tracked attractors with active_entities and live-update target objects if changed
     def self.refresh_attractors_from_model( state, force = false )
       mod = state[:model]
       entities = state[:entities]
-      return unless entities && entities.valid?
+      return unless self.entities_alive?( entities )
 
       resolved = []
       seen_pids = {}
+      ent_cache = state[:attractor_entities]
 
       state[:attractor_pids].each do |pid|
-        next if state[:ignored_pids][pid] || seen_pids[pid]
-        ent = mod.find_entity_by_persistent_id( pid )
+        next if seen_pids[pid]
+        ent = ent_cache[pid]
+        unless ent && ent.valid?
+          ent = mod.find_entity_by_persistent_id( pid )
+          ent_cache[pid] = ent if ent && ent.valid?
+        end
         next unless ent && ent.valid? && ent.parent == entities.parent
         next if state[:item_lookup][ent]
         resolved << ent
         seen_pids[pid] = true
-      end
-
-      # Auto-include newly placed or copied 'A' components unless explicitly removed
-      entities.grep( Sketchup::ComponentInstance ).each do |c|
-        next unless c.definition.name == "A"
-        next if state[:item_lookup][c]
-        pid = c.persistent_id
-        next if state[:ignored_pids][pid] || seen_pids[pid]
-        resolved << c
-        seen_pids[pid] = true
-        state[:attractor_pids] << pid unless state[:attractor_pids].include?( pid )
       end
 
       snapshot = resolved.map { |a| [ a.persistent_id, self.attractor_origin( a ).to_a ] }
@@ -571,7 +591,8 @@ module AS_Extensions
       att_type       = params[3].to_s
       mult_str       = params[4].to_s.strip
 
-      is_motion = transform_type.include?( "Motion" )
+      is_motion  = transform_type.include?( "Motion" )
+      is_scaling = transform_type.include?( "Scaling" ) || !TRANSFORMATION_TYPES.include?( transform_type )
 
       begin
         att_val = dist_str.to_l
@@ -590,14 +611,21 @@ module AS_Extensions
         return { :ok => false, :error => msg }
       end
 
+      if is_scaling && ( s_fac.to_f.nan? || s_fac.to_f.infinite? || s_fac.to_f.abs < MIN_SCALE_FACTOR )
+        return { :ok => false, :error => "Multiplier cannot be 0 for scaling." }
+      end
+
+      saved = [ transform_type, dist_str, falloff, att_type, mult_str ]
+      state[:current_params] = saved
+
       valid_origins = state[:attractors].select( &:valid? ).map { |a| self.attractor_origin( a ) }
       if valid_origins.empty?
         if state[:applied_once]
           self.restore_scale_by_image( state, true )
           state[:applied_once] = false
         end
-        Sketchup.status_text = "#{state[:toolname]} | Waiting for attractors"
-        return { :ok => false, :error => "No active attractors. Place a component named 'A' or click Add Selected." }
+        Sketchup.status_text = "#{state[:toolname]} | Select attractors in SketchUp and click Add Selected"
+        return { :ok => true, :error => nil }
       end
 
       power = case falloff
@@ -623,7 +651,6 @@ module AS_Extensions
         scale * s_fac
       end
 
-      saved = [ transform_type, dist_str, falloff, att_type, mult_str ]
       return self.apply_object_scales( state, transform_type, factors, saved, merge_undo )
     end
 
@@ -907,6 +934,8 @@ module AS_Extensions
         dlg.close
       end
 
+      self.register_footer_callbacks( dlg )
+
       dlg.set_on_closed do
         mod.remove_observer( observer ) if observer
         if !state[:handled_close] && state[:applied_once]
@@ -981,16 +1010,10 @@ module AS_Extensions
 
         toolname = "Transform Objects by Attractors"
 
-        # Separate initial 'A' attractors from target objects in selection
-        selected_objs = []
-        selected_objs.push( *sel.grep( Sketchup::ComponentInstance ) )
-        selected_objs.push( *sel.grep( Sketchup::Group ) )
-
-        att = selected_objs.select { |c| c.is_a?( Sketchup::ComponentInstance ) && c.definition.name == "A" }
-        collected = self.collect_object_states( sel, att )
+        collected = self.collect_object_states( sel )
 
         unless collected
-            UI.messagebox "Select several objects (groups or component instances) and one or more components named 'A' first."
+            UI.messagebox "Select several objects (groups or component instances) first."
             return
         end
 
@@ -1012,9 +1035,6 @@ module AS_Extensions
         item_lookup = {}
         collected[:items].each { |st| item_lookup[st[:entity]] = true }
 
-        att_lookup = {}
-        att.each { |a| att_lookup[a] = true }
-
         bounds_info = collected[:bounds_info]
         unit_info = self.model_unit_info( mod, bounds_info[:max_dim] )
 
@@ -1025,11 +1045,11 @@ module AS_Extensions
           :items => collected[:items],
           :item_lookup => item_lookup,
           :bounds_info => bounds_info,
-          :attractors => att.dup,
-          :attractor_pids => att.map( &:persistent_id ),
-          :attractor_lookup => att_lookup,
-          :ignored_pids => {},
-          :last_attractor_snapshot => att.map { |a| [ a.persistent_id, self.attractor_origin( a ).to_a ] },
+          :attractors => [],
+          :attractor_pids => [],
+          :attractor_entities => {},
+          :attractor_lookup => {},
+          :last_attractor_snapshot => [],
           :applied_once => false,
           :internal_op => false,
           :refresh_pending => false,
@@ -1082,57 +1102,82 @@ module AS_Extensions
         end
 
         dlg.add_action_callback( "add_selected" ) do |_ctx|
-            added = false
-            candidates = []
-            candidates.push( *mod.selection.grep( Sketchup::ComponentInstance ) )
-            candidates.push( *mod.selection.grep( Sketchup::Group ) )
-            candidates.each do |ent|
-                next if state[:item_lookup][ent]
-                next unless ent.parent == entities.parent
-                pid = ent.persistent_id
-                state[:ignored_pids].delete( pid )
-                unless state[:attractor_pids].include?( pid )
-                    state[:attractor_pids] << pid
-                    added = true
+            begin
+                added = false
+                candidates = []
+                candidates.push( *mod.selection.grep( Sketchup::ComponentInstance ) )
+                candidates.push( *mod.selection.grep( Sketchup::Group ) )
+                candidates.each do |ent|
+                    next if state[:item_lookup][ent]
+                    next unless ent.parent == entities.parent
+                    pid = ent.persistent_id
+                    state[:attractor_entities][pid] = ent
+                    unless state[:attractor_pids].include?( pid )
+                        state[:attractor_pids] << pid
+                        added = true
+                    end
                 end
-            end
-            if added
-                self.refresh_attractors_from_model( state, true )
-            else
-                dlg.execute_script( "window.setError(#{JSON.generate( 'Select one or more non-target components or groups first.' )})" )
+                if added
+                    self.refresh_attractors_from_model( state, true )
+                else
+                    dlg.execute_script( "window.setError(#{JSON.generate( 'Select one or more non-target components or groups in SketchUp first.' )})" )
+                end
+            rescue Exception => ex
+                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
             end
         end
 
         dlg.add_action_callback( "remove_selected" ) do |_ctx|
-            removed = false
-            mod.selection.each do |ent|
-                next unless ent.respond_to?( :persistent_id )
-                pid = ent.persistent_id
-                if state[:attractor_pids].delete( pid )
-                    state[:ignored_pids][pid] = true
-                    removed = true
+            begin
+                removed = false
+                mod.selection.each do |ent|
+                    next unless ent.respond_to?( :persistent_id )
+                    pid = ent.persistent_id
+                    if state[:attractor_pids].delete( pid )
+                        state[:attractor_entities].delete( pid )
+                        removed = true
+                    end
                 end
+                if removed
+                    self.refresh_attractors_from_model( state, true )
+                else
+                    dlg.execute_script( "window.setError(#{JSON.generate( 'Select an active attractor in SketchUp to remove it, or click × on a chip.' )})" )
+                end
+            rescue Exception => ex
+                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
             end
-            self.refresh_attractors_from_model( state, true ) if removed
         end
 
         dlg.add_action_callback( "remove_attractor" ) do |_ctx, pid_str|
-            pid = pid_str.to_i
-            state[:attractor_pids].delete( pid )
-            state[:ignored_pids][pid] = true
-            self.refresh_attractors_from_model( state, true )
+            begin
+                pid = pid_str.to_i
+                state[:attractor_pids].delete( pid )
+                state[:attractor_entities].delete( pid )
+                self.refresh_attractors_from_model( state, true )
+            rescue Exception => ex
+                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
+            end
         end
 
         dlg.add_action_callback( "select_attractor" ) do |_ctx, pid_str|
-            pid = pid_str.to_i
-            ent = mod.find_entity_by_persistent_id( pid )
-            if ent && ent.valid?
-                mod.selection.clear
-                mod.selection.add( ent )
+            begin
+                pid = pid_str.to_i
+                ent = state[:attractor_entities][pid]
+                ent = mod.find_entity_by_persistent_id( pid ) unless ent && ent.valid?
+                if ent && ent.valid?
+                    mod.selection.clear
+                    mod.selection.add( ent )
+                end
+            rescue Exception => ex
+                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
             end
         end
 
         dlg.add_action_callback( "done" ) do |_ctx, json_str|
+            if state[:attractors].empty?
+                dlg.execute_script( "window.setError(#{JSON.generate( 'Add at least one attractor first, or click Cancel.' )})" )
+                next
+            end
             begin
                 params = JSON.parse( json_str.to_s ).map( &:to_s )
                 if !state[:applied_once] || params != state[:current_params]
@@ -1158,9 +1203,11 @@ module AS_Extensions
             dlg.close
         end
 
+        self.register_footer_callbacks( dlg )
+
         dlg.set_on_closed do
-            entities.remove_observer( ent_observer ) if entities.valid?
-            mod.remove_observer( mod_observer )
+            entities.remove_observer( ent_observer ) if self.entities_alive?( entities )
+            mod.remove_observer( mod_observer ) if mod && ( !mod.respond_to?( :valid? ) || mod.valid? )
             if !state[:handled_close] && state[:applied_once]
                 Sketchup.write_default( @extname, method_key, state[:current_params].map { |s| s.gsub( '"', '' ) } )
             end
@@ -1404,6 +1451,18 @@ module AS_Extensions
     # ==================
     
     
+    # Register shared footer link callbacks on an HtmlDialog
+    def self.register_footer_callbacks( dlg )
+      dlg.add_action_callback( "open_website" ) do |_ctx|
+        UI.openURL( "https://alexschreyer.net/projects/sketchup-extensions/" )
+      end
+
+      dlg.add_action_callback( "open_help" ) do |_ctx|
+        self.show_help
+      end
+    end
+
+
     def self.show_url( title , url )
     # Show website either as a WebDialog or HtmlDialog
     
@@ -1439,7 +1498,7 @@ module AS_Extensions
 
         tools = []
         tools << [ "Transform Objects by Image" , "scale_by_image" , "Select several objects (groups or component instances) first, then choose an image to live-edit transformations." ]
-        tools << [ "Transform Objects by Attractors" , "scale_by_attractor" , "Select objects (and optional 'A' attractors) first, then live-edit parameters or move/add/remove attractors." ]
+        tools << [ "Transform Objects by Attractors" , "scale_by_attractor" , "Select several objects (groups or component instances) first, then add/remove/move attractors and live-edit parameters." ]
         tools << [ "Transform Objects by Power Equation" , "scale_by_math_power" , "Select several objects (groups or component instances) first to live-edit power equation transformations." ]
         tools << [ "Transform Objects by Sine/Cosine Equation" , "scale_by_math_sine" , "Select several objects (groups or component instances) first to live-edit sine/cosine transformations." ]
         tools << [ "" , "" , "" ]
