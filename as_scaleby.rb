@@ -1,6 +1,6 @@
 =begin
 
-Copyright 2020-2025, Alexander C. Schreyer
+Copyright 2020-2026, Alexander C. Schreyer
 All rights reserved
 
 THIS SOFTWARE IS PROVIDED 'AS IS' AND WITHOUT ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR OR ANY COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THIS SOFTWARE OR THE USE OR OTHER DEALINGS IN THIS SOFTWARE.
@@ -15,9 +15,9 @@ Website:        https://alexschreyer.net/projects/scale-by-image-equation-tools-
 
 Name :          Scale By Tools
 
-Version:        1.2
+Version:        2.0
 
-Date :          10/3/2025
+Date :          12/12/2026
 
 Description :   A set of tools to scale/move/rotate several objects/faces/vertices based on an image, attractors, or a mathematical formula (power or sine/cosine).
                 
@@ -42,9 +42,14 @@ History:        1.0 (7/2/2020):
                 1.2 (10/3/2025):
                 - Added an option to invert images
                 - Fix for zero scale factor bug
-                
-                
-ToDo:           - Could add phase shift for sine and remove cosine
+                2.0 (12/12/2026):
+                - Made all tools live and interactive with respective dialogs that show the parameters and images visually
+                - Changed the attractor logic. User can now select in dialog and there's no need to name attractors "A" anymore
+                - Added dark mode based on user's computer settings (via CSS selector)
+                - Hardened the logic that prevents zero on invalid sizes
+                - Added more validation and error reporting
+                - Added a support button
+
 
 =end
 
@@ -63,7 +68,7 @@ module AS_Extensions
 
   module AS_ScaleBy
   
-    @extversion           = "1.2"
+    @extversion           = "2.0"
     @exttitle             = "Scale By Tools"
     @extname              = "as_scaleby"
     

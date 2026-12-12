@@ -1460,6 +1460,10 @@ module AS_Extensions
       dlg.add_action_callback( "open_help" ) do |_ctx|
         self.show_help
       end
+
+      dlg.add_action_callback( "open_support" ) do |_ctx|
+        UI.openURL( "https://alexschreyer.net/support" )
+      end
     end
 
 
@@ -1543,6 +1547,7 @@ module AS_Extensions
         # And a link to get help only to the menu
         menu.add_separator
         menu.add_item( "Help" ) { self.show_help }
+        menu.add_item( "Support This Extension" ) { UI.openURL( "https://alexschreyer.net/support" ) }
         
         
         # Don't forget to show the toolbar

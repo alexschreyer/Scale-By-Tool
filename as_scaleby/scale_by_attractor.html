@@ -78,7 +78,7 @@
     </div>
 
     <div class="dialog-credits">
-      Extension by <a href="https://alexschreyer.net/projects/sketchup-extensions/" id="linkAuthor">Alex Schreyer</a> | <a href="#" id="linkHelp">Help &amp; About</a>
+      Extension by <a href="https://alexschreyer.net/projects/sketchup-extensions/" id="linkAuthor">Alex Schreyer</a> | <a href="#" id="linkHelp">Help &amp; About</a> | <a href="https://alexschreyer.net/support" id="linkSupport">Support This</a>
     </div>
   </div>
 
@@ -439,6 +439,11 @@
       document.getElementById('linkHelp').addEventListener('click', function(ev) {
         ev.preventDefault();
         sketchup.open_help();
+      });
+
+      document.getElementById('linkSupport').addEventListener('click', function(ev) {
+        ev.preventDefault();
+        sketchup.open_support();
       });
 
       document.addEventListener('DOMContentLoaded', function() {
