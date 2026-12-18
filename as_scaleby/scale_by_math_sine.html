@@ -21,9 +21,9 @@
           <canvas id="plotCanvas" class="plot-canvas" width="248" height="76"></canvas>
           <div class="viz-caption">
             <div class="legend">
-              <span><span class="dot" style="background:#dc2626"></span>x</span>
-              <span><span class="dot" style="background:#16a34a"></span>y</span>
-              <span><span class="dot" style="background:#2563eb"></span>z</span>
+              <span><span class="dot" style="background:var(--red)"></span>x</span>
+              <span><span class="dot" style="background:var(--green)"></span>y</span>
+              <span><span class="dot" style="background:var(--blue)"></span>z</span>
             </div>
             <span id="rangeText">u &isin; [-0.5, +0.5]</span>
           </div>
@@ -240,11 +240,18 @@
         var pctx = plotCanvas.getContext('2d');
         pctx.clearRect(0, 0, pw, ph);
 
+        var styles = getComputedStyle(document.documentElement);
+        var cRed = (styles.getPropertyValue('--red') || '#dc2626').trim();
+        var cGreen = (styles.getPropertyValue('--green') || '#16a34a').trim();
+        var cBlue = (styles.getPropertyValue('--blue') || '#0063a3').trim();
+        var cGrid = (styles.getPropertyValue('--border') || '#dcdfe4').trim();
+        var cMuted = (styles.getPropertyValue('--muted') || '#6a6e79').trim();
+
         var samples = 80;
         var series = [
-          { active: state.activeAxes.x && ax !== 0, a: ax, b: bx, color: '#dc2626' },
-          { active: state.activeAxes.y && ay !== 0, a: ay, b: by, color: '#16a34a' },
-          { active: state.activeAxes.z && az !== 0, a: az, b: bz, color: '#2563eb' }
+          { active: state.activeAxes.x && ax !== 0, a: ax, b: bx, color: cRed },
+          { active: state.activeAxes.y && ay !== 0, a: ay, b: by, color: cGreen },
+          { active: state.activeAxes.z && az !== 0, a: az, b: bz, color: cBlue }
         ];
 
         var pMin = Math.min(-1, d), pMax = Math.max(1, d);
@@ -269,7 +276,7 @@
         };
 
         // Reference center line (u = 0) and zero line (f = 0)
-        pctx.strokeStyle = '#e5e7eb';
+        pctx.strokeStyle = cGrid;
         pctx.lineWidth = 1;
         pctx.beginPath();
         pctx.moveTo(pw * 0.5, 0);
@@ -284,7 +291,7 @@
         // Offset D dashed line
         pctx.save();
         pctx.setLineDash([3, 3]);
-        pctx.strokeStyle = '#9ca3af';
+        pctx.strokeStyle = cMuted;
         pctx.beginPath();
         var yd = mapY(d);
         pctx.moveTo(0, yd);
@@ -488,6 +495,12 @@
         ev.preventDefault();
         sketchup.open_support();
       });
+
+      if (window.matchMedia) {
+        var mq = window.matchMedia('(prefers-color-scheme: dark)');
+        if (mq.addEventListener) mq.addEventListener('change', drawVisualization);
+        else if (mq.addListener) mq.addListener(drawVisualization);
+      }
 
       document.addEventListener('DOMContentLoaded', function() {
         sketchup.ready();

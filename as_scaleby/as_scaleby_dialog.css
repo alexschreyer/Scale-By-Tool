@@ -2,21 +2,22 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #f4f5f7;
+  --bg: #f5f5f8;
   --card: #ffffff;
   --border: #dcdfe4;
-  --text: #1f2328;
-  --muted: #59636e;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
+  --text: #171c1e;
+  --muted: #6a6e79;
+  --accent: #0063a3;
+  --accent-hover: #004f82;
+  --accent-content: #ffffff;
   --danger: #cf222e;
   --red: #dc2626;
   --green: #16a34a;
-  --blue: #2563eb;
+  --blue: #0063a3;
   --input-bg: #ffffff;
-  --focus-ring: rgba(37, 99, 235, 0.15);
+  --focus-ring: rgba(0, 99, 163, 0.18);
   --btn-bg: #ffffff;
-  --btn-hover: #f0f2f5;
+  --btn-hover: #dcedf9;
   --seg-active-bg: #ffffff;
   --shadow-sm: rgba(0, 0, 0, 0.08);
   --surface-subtle: #ebedf0;
@@ -29,19 +30,20 @@
   :root {
     --bg: #181a1f;
     --card: #22262d;
-    --border: #353b45;
-    --text: #e6edf3;
-    --muted: #9aa4b2;
-    --accent: #3b82f6;
-    --accent-hover: #2563eb;
+    --border: #353a40;
+    --text: #cbcdd6;
+    --muted: #90939f;
+    --accent: #019aeb;
+    --accent-hover: #21a9f0;
+    --accent-content: #000000;
     --danger: #f87171;
     --red: #f87171;
     --green: #4ade80;
-    --blue: #60a5fa;
+    --blue: #019aeb;
     --input-bg: #16191e;
-    --focus-ring: rgba(59, 130, 246, 0.28);
-    --btn-bg: #2b303a;
-    --btn-hover: #353b47;
+    --focus-ring: rgba(1, 154, 235, 0.28);
+    --btn-bg: #353a40;
+    --btn-hover: #41474e;
     --seg-active-bg: #2e3440;
     --shadow-sm: rgba(0, 0, 0, 0.35);
     --surface-subtle: #2d333d;
@@ -260,7 +262,7 @@ button:hover {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-content);
 }
 
 button.primary:hover {

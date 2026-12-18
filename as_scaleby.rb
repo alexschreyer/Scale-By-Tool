@@ -15,13 +15,15 @@ Website:        https://alexschreyer.net/projects/scale-by-image-equation-tools-
 
 Name :          Scale By Tools
 
-Version:        2.0
+Version:        2.0.1
 
-Date :          12/12/2026
+Date :          12/17/2026
 
 Description :   A set of tools to scale/move/rotate several objects/faces/vertices based on an image, attractors, or a mathematical formula (power or sine/cosine).
                 
                 This extension combines several of my scripts from my book and sketchupfordesign.com.
+
+Compatibility:  SketchUp 2017 and newer (SketchUp 2018+ required for image-based tools).
 
 Usage :         Tools > Scale By Tools
                 or Scale By Tools toolbar
@@ -49,6 +51,15 @@ History:        1.0 (7/2/2020):
                 - Hardened the logic that prevents zero on invalid sizes
                 - Added more validation and error reporting
                 - Added a support button
+                2.0.1 (12/17/2026):
+                - Omitted .rb in extension loader path for encryption compatibility
+                - Replaced JSON.generate on strings/nil with .dump in execute_script for Ruby 2.2 compatibility
+                - Added Reset Extension Settings menu item with confirmation prompt
+                - Changed toolbar.show to toolbar.restore to preserve user toolbar state
+                - Removed legacy WebDialog fallback and prevented duplicate Help dialogs
+                - Replaced rescue Exception with rescue StandardError and standardized UTF-8 path handling
+                - Consolidated shared dialog lifecycle logic, 2-space indentation, and method banners
+                - Aligned dialog CSS palette with Trimble Modus semantic colors
 
 
 =end
@@ -57,8 +68,8 @@ History:        1.0 (7/2/2020):
 # ========================
 
 
-require 'sketchup.rb'
-require 'extensions.rb'
+require 'sketchup'
+require 'extensions'
 
 
 # ========================
@@ -68,14 +79,14 @@ module AS_Extensions
 
   module AS_ScaleBy
   
-    @extversion           = "2.0"
+    @extversion           = "2.0.1"
     @exttitle             = "Scale By Tools"
     @extname              = "as_scaleby"
     
-    @extdir = File.dirname(__FILE__)
+    @extdir = File.dirname(__FILE__).dup
     @extdir.force_encoding('UTF-8') if @extdir.respond_to?(:force_encoding)
     
-    loader = File.join( @extdir , @extname , "as_scaleby.rb" )
+    loader = File.join( @extdir , @extname , "as_scaleby" )
    
     extension             = SketchupExtension.new( @exttitle , loader )
     extension.copyright   = "Copyright 2020-#{Time.now.year} Alexander C. Schreyer"

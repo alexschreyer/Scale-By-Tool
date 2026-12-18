@@ -150,9 +150,15 @@
         var mapX = function(r) { return padL + (r / 2.0) * plotW; };
         var mapY = function(v) { return padT + (1 - Math.min(v, maxY) / maxY) * plotH; };
 
+        var styles = getComputedStyle(document.documentElement);
+        var cGrid = (styles.getPropertyValue('--border') || '#dcdfe4').trim();
+        var cDot = (styles.getPropertyValue('--red') || '#dc2626').trim();
+        var cCurve = (styles.getPropertyValue('--accent') || '#0063a3').trim();
+        var cMuted = (styles.getPropertyValue('--muted') || '#6a6e79').trim();
+
         // Baseline & reference d = d_att (r = 1.0, scale = 1.0)
         ctx.save();
-        ctx.strokeStyle = '#d1d5db';
+        ctx.strokeStyle = cGrid;
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
         ctx.moveTo(mapX(1.0), padT);
@@ -163,13 +169,13 @@
         ctx.restore();
 
         // Attractor point dot at r = 0
-        ctx.fillStyle = '#dc2626';
+        ctx.fillStyle = cDot;
         ctx.beginPath();
         ctx.arc(mapX(0), padT + plotH, 3.5, 0, Math.PI * 2);
         ctx.fill();
 
         // Curve
-        ctx.strokeStyle = '#2563eb';
+        ctx.strokeStyle = cCurve;
         ctx.lineWidth = 2;
         ctx.beginPath();
         for (var k = 0; k <= samples; k++) {
@@ -181,7 +187,7 @@
         ctx.stroke();
 
         // Labels
-        ctx.fillStyle = '#6b7280';
+        ctx.fillStyle = cMuted;
         ctx.font = '10px sans-serif';
         ctx.fillText('At attractor (d=0)', padL + 6, ph - 2);
         ctx.fillText('d = radius', mapX(1.0) - 22, ph - 2);
@@ -445,6 +451,12 @@
         ev.preventDefault();
         sketchup.open_support();
       });
+
+      if (window.matchMedia) {
+        var mq = window.matchMedia('(prefers-color-scheme: dark)');
+        if (mq.addEventListener) mq.addEventListener('change', drawFalloffPlot);
+        else if (mq.addListener) mq.addListener(drawFalloffPlot);
+      }
 
       document.addEventListener('DOMContentLoaded', function() {
         sketchup.ready();

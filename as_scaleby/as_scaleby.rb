@@ -4,7 +4,7 @@
 # ==================
 
 
-require 'sketchup.rb'
+require 'sketchup'
 require 'json'
 require 'base64'
 
@@ -18,15 +18,34 @@ module AS_Extensions
   
   
     # ==================
-    
-    
+
+
+    SETTING_KEYS = %w[
+      scale_by_image
+      scale_by_attractor
+      pushpull_by_image
+      vertices_by_image
+      scale_by_math_power
+      scale_by_math_sine
+    ].freeze
+
+
+    # Format a Ruby string or nil as a JavaScript string literal or null
+    def self.js_string_or_nil( val )
+      val.nil? ? "null" : val.to_s.dump
+    end # js_string_or_nil
+
+
+    # ==================
+
+
     # Helper function to convert a SketchUp color to greyscale (0..1)
     def self.grey( color )
       g = color.red.to_f / 255 * 0.2126 + 
           color.green.to_f / 255 * 0.7152 + 
           color.blue.to_f / 255 * 0.0722
       return g
-    end  
+    end # grey  
     
     
     # ==================
@@ -38,7 +57,10 @@ module AS_Extensions
       v = 0.0 if v < 0.0
       v = 1.0 if v > 1.0
       return v
-    end
+    end # clamp01
+
+
+    # ==================
 
 
     # Helper to load an ImageRep safely
@@ -49,7 +71,10 @@ module AS_Extensions
         raise "Image dimensions are invalid (#{ir.width}x#{ir.height})."
       end
       return ir
-    end
+    end # load_image_rep
+
+
+    # ==================
 
 
     # Build thumbnail payload for the HtmlDialog (data URL or sampled RGBA bytes)
@@ -89,7 +114,10 @@ module AS_Extensions
       end
 
       return payload
-    end
+    end # image_preview_payload
+
+
+    # ==================
 
 
     # Determine model length unit suffix and suggested motion slider range
@@ -108,7 +136,10 @@ module AS_Extensions
       max_disp = ( dim_inches / factor ).round( 2 )
       max_disp = 10.0 if max_disp <= 0.0
       return { :unit_suffix => suffix, :max_motion => max_disp }
-    end
+    end # model_unit_info
+
+
+    # ==================
 
 
     MIN_SCALE_FACTOR = 0.001
@@ -122,7 +153,10 @@ module AS_Extensions
         return f < 0.0 ? -MIN_SCALE_FACTOR : MIN_SCALE_FACTOR
       end
       return f
-    end
+    end # safe_scale_factor
+
+
+    # ==================
 
 
     # Build transformation from type string and computed factor
@@ -149,7 +183,10 @@ module AS_Extensions
       else
         Geom::Transformation.scaling( self.safe_scale_factor( factor ) )
       end
-    end
+    end # build_object_transform
+
+
+    # ==================
 
 
     # Observer that tracks external model edits/undos while a live preview dialog is open
@@ -173,7 +210,10 @@ module AS_Extensions
         return if @state[:internal_op]
         @state[:can_undo_preview] = false
       end
-    end
+    end # class ImagePreviewModelObserver
+
+
+    # ==================
 
 
     # Observer that tracks attractor moves, removals, and undo/redo
@@ -193,7 +233,10 @@ module AS_Extensions
         return if @state[:internal_op]
         AS_ScaleBy.schedule_attractor_refresh( @state )
       end
-    end
+    end # class AttractorEntitiesObserver
+
+
+    # ==================
 
 
     class AttractorModelObserver < Sketchup::ModelObserver
@@ -210,7 +253,10 @@ module AS_Extensions
         return if @state[:internal_op]
         AS_ScaleBy.schedule_attractor_refresh( @state )
       end
-    end
+    end # class AttractorModelObserver
+
+
+    # ==================
 
 
     # Compute bounding box dimensions for a collection of entities
@@ -229,7 +275,10 @@ module AS_Extensions
         :z_dim => z_dim,
         :max_dim => [ x_dim.abs, y_dim.abs, z_dim.abs ].max
       }
-    end
+    end # compute_bounds_info
+
+
+    # ==================
 
 
     # Normalize a 3D point into [0..1] bounding box UV coordinates
@@ -243,7 +292,10 @@ module AS_Extensions
         :ny => y_dim.abs > 1.0e-6 ? self.clamp01( ( pt.y - bb_min.y ).to_f / y_dim ) : 0.0,
         :nz => z_dim.abs > 1.0e-6 ? self.clamp01( ( pt.z - bb_min.z ).to_f / z_dim ) : 0.0
       }
-    end
+    end # normalize_point
+
+
+    # ==================
 
 
     # Compute and cache sampled grayscale values for the current image and orientation
@@ -262,7 +314,10 @@ module AS_Extensions
         state[:grey_cache_key] = cache_key
       end
       return state[:grey_values]
-    end
+    end # cached_grey_values
+
+
+    # ==================
 
 
     # Undo the previous geometry preview step safely before applying a new one or cancelling
@@ -276,7 +331,10 @@ module AS_Extensions
         state[:internal_op] = false
         state[:applied_once] = false
       end
-    end
+    end # undo_preview_if_needed
+
+
+    # ==================
 
 
     TRANSFORMATION_TYPES = [
@@ -316,7 +374,10 @@ module AS_Extensions
       end
 
       return { :items => object_states, :bounds_info => bounds_info }
-    end
+    end # collect_object_states
+
+
+    # ==================
 
 
     # Apply precomputed per-object factors from original transforms in a single coalesced undo step
@@ -349,13 +410,16 @@ module AS_Extensions
         state[:current_params] = saved_params
         Sketchup.status_text = "#{state[:toolname]} | Updated #{state[:items].length} objects"
         return { :ok => true }
-      rescue Exception => ex
+      rescue StandardError => ex
         mod.abort_operation
         return { :ok => false, :error => ex.message }
       ensure
         state[:internal_op] = false
       end
-    end
+    end # apply_object_scales
+
+
+    # ==================
 
 
     # Live-apply image transformation parameters from original object states
@@ -387,7 +451,10 @@ module AS_Extensions
       end
 
       return self.apply_object_scales( state, transform_type, factors, [ transform_type, orientation, mult_str, invert ] )
-    end
+    end # apply_scale_by_image
+
+
+    # ==================
 
 
     # Evaluate a single power equation term A * (B * u)^C safely
@@ -398,7 +465,10 @@ module AS_Extensions
         raise ArgumentError, "Undefined power value (negative base with fractional exponent or zero division)."
       end
       return fac * val.to_f
-    end
+    end # eval_power_term
+
+
+    # ==================
 
 
     # Live-apply power equation parameters from original object states
@@ -432,7 +502,10 @@ module AS_Extensions
       end
 
       return self.apply_object_scales( state, transform_type, factors, [ transform_type ] + num_strs )
-    end
+    end # apply_scale_by_math_power
+
+
+    # ==================
 
 
     # Live-apply sine/cosine equation parameters from original object states
@@ -473,7 +546,10 @@ module AS_Extensions
       end
 
       return self.apply_object_scales( state, transform_type, factors, [ transform_type, func_type ] + num_strs )
-    end
+    end # apply_scale_by_math_sine
+
+
+    # ==================
 
 
     # Restore original object transformations when cancelling live edit
@@ -490,12 +566,15 @@ module AS_Extensions
         end
         mod.commit_operation
         Sketchup.status_text = "#{state[:toolname]} | Cancelled"
-      rescue Exception
+      rescue StandardError
         mod.abort_operation
       ensure
         state[:internal_op] = false
       end
-    end
+    end # restore_scale_by_image
+
+
+    # ==================
 
 
     # Build UI payload for active attractors
@@ -508,7 +587,10 @@ module AS_Extensions
                      end
         { :pid => att.persistent_id, :label => "#{label_base} ##{idx + 1}" }
       end
-    end
+    end # attractor_list_payload
+
+
+    # ==================
 
 
     # Coalesce observer events onto the next UI tick before touching model geometry
@@ -520,13 +602,19 @@ module AS_Extensions
         next if state[:handled_close] || !state[:dlg] || !state[:dlg].visible?
         self.refresh_attractors_from_model( state )
       end
-    end
+    end # schedule_attractor_refresh
+
+
+    # ==================
 
 
     # Return reference point for an attractor entity
     def self.attractor_origin( att )
       att.is_a?( Sketchup::ComponentInstance ) ? att.transformation.origin : att.bounds.center
-    end
+    end # attractor_origin
+
+
+    # ==================
 
 
     # Safely check whether a Sketchup::Entities collection's parent is still valid
@@ -535,9 +623,12 @@ module AS_Extensions
       parent = entities.parent
       return false unless parent
       parent.respond_to?( :valid? ) ? parent.valid? : true
-    rescue Exception
+    rescue StandardError
       false
-    end
+    end # entities_alive?
+
+
+    # ==================
 
 
     # Reconcile tracked attractors with active_entities and live-update target objects if changed
@@ -578,9 +669,12 @@ module AS_Extensions
 
       res = self.apply_scale_by_attractor( state, state[:current_params], !force )
       if state[:dlg] && state[:dlg].visible?
-        state[:dlg].execute_script( "window.setError(#{JSON.generate( res[:error] )})" )
+        state[:dlg].execute_script( "window.setError(#{self.js_string_or_nil( res[:error] )})" )
       end
-    end
+    end # refresh_attractors_from_model
+
+
+    # ==================
 
 
     # Live-apply attractor-based transformations from original object states
@@ -652,7 +746,10 @@ module AS_Extensions
       end
 
       return self.apply_object_scales( state, transform_type, factors, saved, merge_undo )
-    end
+    end # apply_scale_by_attractor
+
+
+    # ==================
 
 
     # Live-apply push/pull face extrusions from image grayscale
@@ -712,13 +809,16 @@ module AS_Extensions
         state[:current_params] = [ min_str, max_str, create_new, orientation, invert ]
         Sketchup.status_text = "#{state[:toolname]} | Extruded #{targets.length} faces"
         return { :ok => true }
-      rescue Exception => ex
+      rescue StandardError => ex
         mod.abort_operation
         return { :ok => false, :error => ex.message }
       ensure
         state[:internal_op] = false
       end
-    end
+    end # apply_pushpull_by_image
+
+
+    # ==================
 
 
     # Live-apply vertex translations from image grayscale
@@ -781,18 +881,23 @@ module AS_Extensions
         state[:current_params] = [ x_str, y_str, z_str, orientation, invert ]
         Sketchup.status_text = "#{state[:toolname]} | Moved #{valid_verts.length} vertices"
         return { :ok => true }
-      rescue Exception => ex
+      rescue StandardError => ex
         mod.abort_operation
         return { :ok => false, :error => ex.message }
       ensure
         state[:internal_op] = false
       end
-    end
+    end # apply_vertices_by_image
 
 
-    # Shared launcher for live-edit HtmlDialog workflows (image-based or equation-based)
-    def self.launch_image_live_dialog( opts )
-      html_path = File.join( File.dirname( __FILE__ ), opts[:html_file] )
+    # ==================
+
+
+    # Shared launcher for live-edit HtmlDialog workflows (image-based, attractor-based, or equation-based)
+    def self.launch_live_dialog( opts )
+      dir = File.dirname( __FILE__ ).dup
+      dir.force_encoding( 'UTF-8' ) if dir.respond_to?( :force_encoding )
+      html_path = File.join( dir, opts[:html_file] )
       unless File.exist?( html_path )
         UI.messagebox "Dialog file not found: #{html_path}"
         return
@@ -814,7 +919,7 @@ module AS_Extensions
 
         begin
           ir = self.load_image_rep( f )
-        rescue Exception => e
+        rescue StandardError => e
           UI.messagebox "Couldn't load image! Error: #{e}"
           return
         end
@@ -839,14 +944,17 @@ module AS_Extensions
         :handled_close => false,
         :current_params => initial_params.dup,
         :grey_cache_key => nil,
-        :grey_values => nil
+        :grey_values => nil,
+        :dlg => nil
       }
+      state.merge!( opts[:extra_state] ) if opts[:extra_state]
 
       observer = nil
       if opts[:use_undo_preview]
         observer = ImagePreviewModelObserver.new( state )
         mod.add_observer( observer )
       end
+      opts[:setup_observers].call( state ) if opts[:setup_observers]
 
       orientations = [ "RED-GREEN (x-y)", "RED-BLUE (x-z)", "GREEN-BLUE (y-z)" ]
       unit_info = self.model_unit_info( mod, opts[:max_dim] )
@@ -858,10 +966,11 @@ module AS_Extensions
         :resizable => true,
         :width => opts[:width] || 360,
         :height => opts[:height] || 480,
-        :min_width => 320,
-        :min_height => 400,
+        :min_width => opts[:min_width] || 320,
+        :min_height => opts[:min_height] || 400,
         :style => UI::HtmlDialog::STYLE_DIALOG
       )
+      state[:dlg] = dlg
       @active_image_dlg = dlg
 
       dlg.add_action_callback( "ready" ) do |_ctx|
@@ -876,50 +985,58 @@ module AS_Extensions
           init_payload[:image] = self.image_preview_payload( state[:image_path], state[:ir] )
         end
         init_payload.merge!( opts[:extra_init] ) if opts[:extra_init]
+        init_payload.merge!( opts[:extra_init_proc].call( state ) ) if opts[:extra_init_proc]
         dlg.execute_script( "window.initDialog(#{JSON.generate( init_payload )})" )
         res = opts[:apply_proc].call( state, state[:current_params] )
-        dlg.execute_script( "window.setError(#{JSON.generate( res[:error] )})" )
+        dlg.execute_script( "window.setError(#{self.js_string_or_nil( res[:error] )})" )
       end
 
       dlg.add_action_callback( "update" ) do |_ctx, json_str|
         begin
           params = JSON.parse( json_str.to_s )
           res = opts[:apply_proc].call( state, params )
-          dlg.execute_script( "window.setError(#{JSON.generate( res[:error] )})" )
-        rescue Exception => ex
-          dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
+          dlg.execute_script( "window.setError(#{self.js_string_or_nil( res[:error] )})" )
+        rescue StandardError => ex
+          dlg.execute_script( "window.setError(#{self.js_string_or_nil( ex.message )})" )
         end
       end
 
-      dlg.add_action_callback( "change_image" ) do |_ctx|
-        new_f = UI.openpanel 'Select an image file', File.dirname( state[:image_path] ), 'Image Files|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff;||'
-        next if new_f.nil?
-        begin
-          new_ir = self.load_image_rep( new_f )
-          state[:image_path] = new_f
-          state[:ir] = new_ir
-          state[:grey_cache_key] = nil
-          img_payload = self.image_preview_payload( new_f, new_ir )
-          dlg.execute_script( "window.setImageInfo(#{JSON.generate( img_payload )})" )
-          res = opts[:apply_proc].call( state, state[:current_params] )
-          dlg.execute_script( "window.setError(#{JSON.generate( res[:error] )})" )
-        rescue Exception => ex
-          UI.messagebox "Couldn't load image! Error: #{ex}"
+      if require_image
+        dlg.add_action_callback( "change_image" ) do |_ctx|
+          new_f = UI.openpanel 'Select an image file', File.dirname( state[:image_path] ), 'Image Files|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff;||'
+          next if new_f.nil?
+          begin
+            new_ir = self.load_image_rep( new_f )
+            state[:image_path] = new_f
+            state[:ir] = new_ir
+            state[:grey_cache_key] = nil
+            img_payload = self.image_preview_payload( new_f, new_ir )
+            dlg.execute_script( "window.setImageInfo(#{JSON.generate( img_payload )})" )
+            res = opts[:apply_proc].call( state, state[:current_params] )
+            dlg.execute_script( "window.setError(#{self.js_string_or_nil( res[:error] )})" )
+          rescue StandardError => ex
+            UI.messagebox "Couldn't load image! Error: #{ex}"
+          end
         end
       end
+
+      opts[:register_callbacks].call( state, dlg ) if opts[:register_callbacks]
 
       dlg.add_action_callback( "done" ) do |_ctx, json_str|
+        if opts[:on_before_done] && !opts[:on_before_done].call( state, dlg )
+          next
+        end
         begin
           params = JSON.parse( json_str.to_s ).map( &:to_s )
           if !state[:applied_once] || params != state[:current_params]
             res = opts[:apply_proc].call( state, params )
             if !res[:ok]
-              dlg.execute_script( "window.setError(#{JSON.generate( res[:error] )})" )
+              dlg.execute_script( "window.setError(#{self.js_string_or_nil( res[:error] )})" )
               next
             end
           end
-        rescue Exception => ex
-          dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
+        rescue StandardError => ex
+          dlg.execute_script( "window.setError(#{self.js_string_or_nil( ex.message )})" )
           next
         end
 
@@ -938,519 +1055,434 @@ module AS_Extensions
 
       dlg.set_on_closed do
         mod.remove_observer( observer ) if observer
+        opts[:on_closed_proc].call( state ) if opts[:on_closed_proc]
         if !state[:handled_close] && state[:applied_once]
           Sketchup.write_default( @extname, method_key, state[:current_params].map { |s| s.gsub( '"', '' ) } )
         end
+        state[:handled_close] = true
         @active_image_dlg = nil if @active_image_dlg == dlg
       end
 
       dlg.set_file( html_path )
       dlg.show
       dlg.center
-    end
+    end # launch_live_dialog
 
 
     # ==================
 
 
-    def self.scale_by_image
     # Scale objects based on image grayscale (choose image first, live-edit via dialog)
+    def self.scale_by_image
+      # Give warning where ImageRep isn't available
+      if Sketchup.version.to_i < 18
+        UI.messagebox "This tool works only with SketchUp 2018 and newer."
+        return
+      end
 
-        # Give warning where ImageRep isn't available
-        if Sketchup.version.to_i < 18
-            UI.messagebox "This tool works only with SketchUp 2018 and newer."
-            return
-        end
+      mod = Sketchup.active_model
+      toolname = "Transform Objects by Image"
 
-        mod = Sketchup.active_model
-        toolname = "Transform Objects by Image"
+      collected = self.collect_object_states( mod.selection )
+      unless collected
+        UI.messagebox "Select several objects (groups or component instances) first."
+        return
+      end
 
-        collected = self.collect_object_states( mod.selection )
-        unless collected
-            UI.messagebox "Select several objects (groups or component instances) first."
-            return
-        end
+      bounds_info = collected[:bounds_info]
+      self.launch_live_dialog(
+        :model => mod,
+        :toolname => toolname,
+        :method_key => __method__.to_s,
+        :html_file => "scale_by_image.html",
+        :preferences_key => "AS_ScaleBy_Image",
+        :items => collected[:items],
+        :bounds_info => bounds_info,
+        :max_dim => bounds_info[:max_dim],
+        :defaults => [ "Uniform Scaling", "RED-GREEN (x-y)", "2", "No" ],
+        :extra_init => { :transforms => TRANSFORMATION_TYPES },
+        :use_undo_preview => false,
+        :width => 360,
+        :height => 475,
+        :apply_proc => lambda { |state, params| self.apply_scale_by_image( state, params ) },
+        :cancel_proc => lambda { |state| self.restore_scale_by_image( state ) }
+      )
+    end # scale_by_image
 
-        bounds_info = collected[:bounds_info]
-        self.launch_image_live_dialog(
-          :model => mod,
-          :toolname => toolname,
-          :method_key => __method__.to_s,
-          :html_file => "scale_by_image.html",
-          :preferences_key => "AS_ScaleBy_Image",
-          :items => collected[:items],
-          :bounds_info => bounds_info,
-          :max_dim => bounds_info[:max_dim],
-          :defaults => [ "Uniform Scaling", "RED-GREEN (x-y)", "2", "No" ],
-          :extra_init => { :transforms => TRANSFORMATION_TYPES },
-          :use_undo_preview => false,
-          :width => 360,
-          :height => 475,
-          :apply_proc => lambda { |state, params| self.apply_scale_by_image( state, params ) },
-          :cancel_proc => lambda { |state| self.restore_scale_by_image( state ) }
-        )
 
-    end  # scale_by_image
-    
-    
     # ==================
-    
-    
-    def self.scale_by_attractor
+
+
     # Scale objects based on proximity to attractors (live-edit dialog + live attractor tracking)
+    def self.scale_by_attractor
+      if Sketchup.version.to_i < 17
+        UI.messagebox "This tool works only with SketchUp 2017 and newer."
+        return
+      end
 
-        if Sketchup.version.to_i < 17
-            UI.messagebox "This tool works only with SketchUp 2017 and newer."
-            return
+      mod = Sketchup.active_model
+      entities = mod.active_entities
+      sel = mod.selection
+      toolname = "Transform Objects by Attractors"
+
+      collected = self.collect_object_states( sel )
+      unless collected
+        UI.messagebox "Select several objects (groups or component instances) first."
+        return
+      end
+
+      item_lookup = {}
+      collected[:items].each { |st| item_lookup[st[:entity]] = true }
+      bounds_info = collected[:bounds_info]
+
+      ent_observer = nil
+      mod_observer = nil
+
+      register_attractor_callbacks = lambda do |state, dlg|
+        dlg.add_action_callback( "add_selected" ) do |_ctx|
+          begin
+            added = false
+            candidates = []
+            candidates.push( *mod.selection.grep( Sketchup::ComponentInstance ) )
+            candidates.push( *mod.selection.grep( Sketchup::Group ) )
+            candidates.each do |ent|
+              next if state[:item_lookup][ent]
+              next unless ent.parent == entities.parent
+              pid = ent.persistent_id
+              state[:attractor_entities][pid] = ent
+              unless state[:attractor_pids].include?( pid )
+                state[:attractor_pids] << pid
+                added = true
+              end
+            end
+            if added
+              self.refresh_attractors_from_model( state, true )
+            else
+              dlg.execute_script( "window.setError(#{self.js_string_or_nil( 'Select one or more non-target components or groups in SketchUp first.' )})" )
+            end
+          rescue StandardError => ex
+            dlg.execute_script( "window.setError(#{self.js_string_or_nil( ex.message )})" )
+          end
         end
 
-        mod = Sketchup.active_model
-        entities = mod.active_entities
-        sel = mod.selection
-
-        toolname = "Transform Objects by Attractors"
-
-        collected = self.collect_object_states( sel )
-
-        unless collected
-            UI.messagebox "Select several objects (groups or component instances) first."
-            return
+        dlg.add_action_callback( "remove_selected" ) do |_ctx|
+          begin
+            removed = false
+            mod.selection.each do |ent|
+              next unless ent.respond_to?( :persistent_id )
+              pid = ent.persistent_id
+              if state[:attractor_pids].delete( pid )
+                state[:attractor_entities].delete( pid )
+                removed = true
+              end
+            end
+            if removed
+              self.refresh_attractors_from_model( state, true )
+            else
+              dlg.execute_script( "window.setError(#{self.js_string_or_nil( 'Select an active attractor in SketchUp to remove it, or click × on a chip.' )})" )
+            end
+          rescue StandardError => ex
+            dlg.execute_script( "window.setError(#{self.js_string_or_nil( ex.message )})" )
+          end
         end
 
-        html_path = File.join( File.dirname( __FILE__ ), "scale_by_attractor.html" )
-        unless File.exist?( html_path )
-            UI.messagebox "Dialog file not found: #{html_path}"
-            return
+        dlg.add_action_callback( "remove_attractor" ) do |_ctx, pid_str|
+          begin
+            pid = pid_str.to_i
+            state[:attractor_pids].delete( pid )
+            state[:attractor_entities].delete( pid )
+            self.refresh_attractors_from_model( state, true )
+          rescue StandardError => ex
+            dlg.execute_script( "window.setError(#{self.js_string_or_nil( ex.message )})" )
+          end
         end
 
-        if @active_image_dlg && @active_image_dlg.visible?
-            @active_image_dlg.close
+        dlg.add_action_callback( "select_attractor" ) do |_ctx, pid_str|
+          begin
+            pid = pid_str.to_i
+            ent = state[:attractor_entities][pid]
+            ent = mod.find_entity_by_persistent_id( pid ) unless ent && ent.valid?
+            if ent && ent.valid?
+              mod.selection.clear
+              mod.selection.add( ent )
+            end
+          rescue StandardError => ex
+            dlg.execute_script( "window.setError(#{self.js_string_or_nil( ex.message )})" )
+          end
         end
+      end
 
-        method_key = __method__.to_s
-        default_params = [ "Uniform Scaling", "10'", "Linear", "Decrease", "2" ]
-        saved_params = Sketchup.read_default( @extname, method_key, default_params )
-        initial_params = ( saved_params.is_a?( Array ) && saved_params.length == default_params.length ) ? saved_params.map( &:to_s ) : default_params.dup
-
-        item_lookup = {}
-        collected[:items].each { |st| item_lookup[st[:entity]] = true }
-
-        bounds_info = collected[:bounds_info]
-        unit_info = self.model_unit_info( mod, bounds_info[:max_dim] )
-
-        state = {
-          :model => mod,
+      self.launch_live_dialog(
+        :model => mod,
+        :toolname => toolname,
+        :method_key => __method__.to_s,
+        :html_file => "scale_by_attractor.html",
+        :preferences_key => "AS_ScaleBy_Attractor",
+        :require_image => false,
+        :items => collected[:items],
+        :bounds_info => bounds_info,
+        :max_dim => bounds_info[:max_dim],
+        :defaults => [ "Uniform Scaling", "10'", "Linear", "Decrease", "2" ],
+        :extra_init => { :transforms => TRANSFORMATION_TYPES },
+        :extra_init_proc => lambda { |state| { :attractors => self.attractor_list_payload( state[:attractors] ) } },
+        :extra_state => {
           :entities => entities,
-          :toolname => toolname,
-          :items => collected[:items],
           :item_lookup => item_lookup,
-          :bounds_info => bounds_info,
           :attractors => [],
           :attractor_pids => [],
           :attractor_entities => {},
           :attractor_lookup => {},
           :last_attractor_snapshot => [],
-          :applied_once => false,
-          :internal_op => false,
-          :refresh_pending => false,
-          :handled_close => false,
-          :current_params => initial_params.dup,
-          :dlg => nil
-        }
+          :refresh_pending => false
+        },
+        :setup_observers => lambda do |state|
+          ent_observer = AttractorEntitiesObserver.new( state )
+          mod_observer = AttractorModelObserver.new( state )
+          entities.add_observer( ent_observer )
+          mod.add_observer( mod_observer )
+        end,
+        :register_callbacks => register_attractor_callbacks,
+        :on_before_done => lambda do |state, dlg|
+          if state[:attractors].empty?
+            dlg.execute_script( "window.setError(#{self.js_string_or_nil( 'Add at least one attractor first, or click Cancel.' )})" )
+            next false
+          end
+          true
+        end,
+        :on_closed_proc => lambda do |_state|
+          entities.remove_observer( ent_observer ) if ent_observer && self.entities_alive?( entities )
+          mod.remove_observer( mod_observer ) if mod_observer && mod && ( !mod.respond_to?( :valid? ) || mod.valid? )
+        end,
+        :use_undo_preview => false,
+        :width => 370,
+        :height => 570,
+        :min_width => 330,
+        :min_height => 460,
+        :apply_proc => lambda { |state, params| self.apply_scale_by_attractor( state, params, false ) },
+        :cancel_proc => lambda { |state| self.restore_scale_by_image( state, true ) }
+      )
+    end # scale_by_attractor
 
-        ent_observer = AttractorEntitiesObserver.new( state )
-        mod_observer = AttractorModelObserver.new( state )
-        entities.add_observer( ent_observer )
-        mod.add_observer( mod_observer )
 
-        dlg = UI::HtmlDialog.new(
-          :dialog_title => toolname,
-          :preferences_key => "AS_ScaleBy_Attractor",
-          :scrollable => true,
-          :resizable => true,
-          :width => 370,
-          :height => 570,
-          :min_width => 330,
-          :min_height => 460,
-          :style => UI::HtmlDialog::STYLE_DIALOG
-        )
-        state[:dlg] = dlg
-        @active_image_dlg = dlg
-
-        dlg.add_action_callback( "ready" ) do |_ctx|
-            init_payload = {
-              :transforms => TRANSFORMATION_TYPES,
-              :defaults => default_params,
-              :params => state[:current_params],
-              :count => state[:items].length,
-              :unit_info => unit_info,
-              :attractors => self.attractor_list_payload( state[:attractors] )
-            }
-            dlg.execute_script( "window.initDialog(#{JSON.generate( init_payload )})" )
-            res = self.apply_scale_by_attractor( state, state[:current_params], false )
-            dlg.execute_script( "window.setError(#{JSON.generate( res[:error] )})" )
-        end
-
-        dlg.add_action_callback( "update" ) do |_ctx, json_str|
-            begin
-                params = JSON.parse( json_str.to_s )
-                res = self.apply_scale_by_attractor( state, params, false )
-                dlg.execute_script( "window.setError(#{JSON.generate( res[:error] )})" )
-            rescue Exception => ex
-                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
-            end
-        end
-
-        dlg.add_action_callback( "add_selected" ) do |_ctx|
-            begin
-                added = false
-                candidates = []
-                candidates.push( *mod.selection.grep( Sketchup::ComponentInstance ) )
-                candidates.push( *mod.selection.grep( Sketchup::Group ) )
-                candidates.each do |ent|
-                    next if state[:item_lookup][ent]
-                    next unless ent.parent == entities.parent
-                    pid = ent.persistent_id
-                    state[:attractor_entities][pid] = ent
-                    unless state[:attractor_pids].include?( pid )
-                        state[:attractor_pids] << pid
-                        added = true
-                    end
-                end
-                if added
-                    self.refresh_attractors_from_model( state, true )
-                else
-                    dlg.execute_script( "window.setError(#{JSON.generate( 'Select one or more non-target components or groups in SketchUp first.' )})" )
-                end
-            rescue Exception => ex
-                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
-            end
-        end
-
-        dlg.add_action_callback( "remove_selected" ) do |_ctx|
-            begin
-                removed = false
-                mod.selection.each do |ent|
-                    next unless ent.respond_to?( :persistent_id )
-                    pid = ent.persistent_id
-                    if state[:attractor_pids].delete( pid )
-                        state[:attractor_entities].delete( pid )
-                        removed = true
-                    end
-                end
-                if removed
-                    self.refresh_attractors_from_model( state, true )
-                else
-                    dlg.execute_script( "window.setError(#{JSON.generate( 'Select an active attractor in SketchUp to remove it, or click × on a chip.' )})" )
-                end
-            rescue Exception => ex
-                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
-            end
-        end
-
-        dlg.add_action_callback( "remove_attractor" ) do |_ctx, pid_str|
-            begin
-                pid = pid_str.to_i
-                state[:attractor_pids].delete( pid )
-                state[:attractor_entities].delete( pid )
-                self.refresh_attractors_from_model( state, true )
-            rescue Exception => ex
-                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
-            end
-        end
-
-        dlg.add_action_callback( "select_attractor" ) do |_ctx, pid_str|
-            begin
-                pid = pid_str.to_i
-                ent = state[:attractor_entities][pid]
-                ent = mod.find_entity_by_persistent_id( pid ) unless ent && ent.valid?
-                if ent && ent.valid?
-                    mod.selection.clear
-                    mod.selection.add( ent )
-                end
-            rescue Exception => ex
-                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
-            end
-        end
-
-        dlg.add_action_callback( "done" ) do |_ctx, json_str|
-            if state[:attractors].empty?
-                dlg.execute_script( "window.setError(#{JSON.generate( 'Add at least one attractor first, or click Cancel.' )})" )
-                next
-            end
-            begin
-                params = JSON.parse( json_str.to_s ).map( &:to_s )
-                if !state[:applied_once] || params != state[:current_params]
-                    res = self.apply_scale_by_attractor( state, params, false )
-                    if !res[:ok]
-                        dlg.execute_script( "window.setError(#{JSON.generate( res[:error] )})" )
-                        next
-                    end
-                end
-            rescue Exception => ex
-                dlg.execute_script( "window.setError(#{JSON.generate( ex.message )})" )
-                next
-            end
-
-            Sketchup.write_default( @extname, method_key, state[:current_params].map { |s| s.gsub( '"', '' ) } )
-            state[:handled_close] = true
-            dlg.close
-        end
-
-        dlg.add_action_callback( "cancel" ) do |_ctx|
-            self.restore_scale_by_image( state, true )
-            state[:handled_close] = true
-            dlg.close
-        end
-
-        self.register_footer_callbacks( dlg )
-
-        dlg.set_on_closed do
-            entities.remove_observer( ent_observer ) if self.entities_alive?( entities )
-            mod.remove_observer( mod_observer ) if mod && ( !mod.respond_to?( :valid? ) || mod.valid? )
-            if !state[:handled_close] && state[:applied_once]
-                Sketchup.write_default( @extname, method_key, state[:current_params].map { |s| s.gsub( '"', '' ) } )
-            end
-            state[:handled_close] = true
-            @active_image_dlg = nil if @active_image_dlg == dlg
-        end
-
-        dlg.set_file( html_path )
-        dlg.show
-        dlg.center
-
-    end  # scale_by_attractor
-    
-    
     # ==================
-    
-    
-    def self.pushpull_by_image
+
+
     # Push/pull faces based on image grayscale (choose image first, live-edit via dialog)
+    def self.pushpull_by_image
+      # Give warning where ImageRep isn't available
+      if Sketchup.version.to_i < 18
+        UI.messagebox "This tool works only with SketchUp 2018 and newer."
+        return
+      end
 
-        # Give warning where ImageRep isn't available
-        if Sketchup.version.to_i < 18
-            UI.messagebox "This tool works only with SketchUp 2018 and newer."
-            return
+      mod = Sketchup.active_model
+      sel = mod.selection
+      toolname = "Push/Pull Faces by Image"
+
+      # Get all faces from selection
+      all_faces = sel.grep( Sketchup::Face )
+
+      if all_faces.empty?
+        UI.messagebox "Select several faces first."
+        return
+      end
+
+      bounds_info = self.compute_bounds_info( all_faces )
+      face_items = all_faces.map do |face|
+        coords = self.normalize_point( face.bounds.center, bounds_info )
+        {
+          :face => face,
+          :face_pid => face.persistent_id,
+          :nx => coords[:nx],
+          :ny => coords[:ny],
+          :nz => coords[:nz]
+        }
+      end
+
+      self.launch_live_dialog(
+        :model => mod,
+        :toolname => toolname,
+        :method_key => __method__.to_s,
+        :html_file => "pushpull_by_image.html",
+        :preferences_key => "AS_ScaleBy_PushPullByImage",
+        :items => face_items,
+        :max_dim => bounds_info[:max_dim],
+        :defaults => [ "0", "1'", "Yes", "RED-GREEN (x-y)", "No" ],
+        :use_undo_preview => true,
+        :width => 360,
+        :height => 495,
+        :apply_proc => lambda { |state, params| self.apply_pushpull_by_image( state, params ) },
+        :cancel_proc => lambda do |state|
+          self.undo_preview_if_needed( state )
+          Sketchup.status_text = "#{state[:toolname]} | Cancelled"
         end
-
-        mod = Sketchup.active_model
-        sel = mod.selection
-
-        toolname = "Push/Pull Faces by Image"
-
-        # Get all faces from selection
-        all_faces = sel.grep( Sketchup::Face )
-
-        if all_faces.empty?
-            UI.messagebox "Select several faces first."
-            return
-        end
-
-        bounds_info = self.compute_bounds_info( all_faces )
-        face_items = all_faces.map do |face|
-            coords = self.normalize_point( face.bounds.center, bounds_info )
-            {
-              :face => face,
-              :face_pid => face.persistent_id,
-              :nx => coords[:nx],
-              :ny => coords[:ny],
-              :nz => coords[:nz]
-            }
-        end
-
-        self.launch_image_live_dialog(
-          :model => mod,
-          :toolname => toolname,
-          :method_key => __method__.to_s,
-          :html_file => "pushpull_by_image.html",
-          :preferences_key => "AS_ScaleBy_PushPullByImage",
-          :items => face_items,
-          :max_dim => bounds_info[:max_dim],
-          :defaults => [ "0", "1'", "Yes", "RED-GREEN (x-y)", "No" ],
-          :use_undo_preview => true,
-          :width => 360,
-          :height => 495,
-          :apply_proc => lambda { |state, params| self.apply_pushpull_by_image( state, params ) },
-          :cancel_proc => lambda do |state|
-            self.undo_preview_if_needed( state )
-            Sketchup.status_text = "#{state[:toolname]} | Cancelled"
-          end
-        )
-
-    end  # pushpull_by_image
+      )
+    end # pushpull_by_image
 
 
     # ==================
 
 
-    def self.vertices_by_image
     # Move vertices based on image grayscale (choose image first, live-edit via dialog)
+    def self.vertices_by_image
+      # Give warning where ImageRep isn't available
+      if Sketchup.version.to_i < 18
+        UI.messagebox "This tool works only with SketchUp 2018 and newer."
+        return
+      end
 
-        # Give warning where ImageRep isn't available
-        if Sketchup.version.to_i < 18
-            UI.messagebox "This tool works only with SketchUp 2018 and newer."
-            return
+      mod = Sketchup.active_model
+      sel = mod.selection
+      toolname = "Move Vertices by Image"
+
+      # Get all selected edges (and faces if we have some)
+      all_edges = sel.grep( Sketchup::Edge )
+      all_faces = sel.grep( Sketchup::Face )
+
+      if all_edges.empty?
+        UI.messagebox "Select several edges (and faces if connected) first (their vertices will be moved)."
+        return
+      end
+
+      bounds_info = self.compute_bounds_info( all_edges + all_faces )
+      seen_verts = {}
+      vertex_items = []
+
+      all_edges.each do |edge|
+        edge_pid = edge.persistent_id
+        [ [ edge.start, 0 ], [ edge.end, 1 ] ].each do |v, end_idx|
+          next if seen_verts[v]
+          seen_verts[v] = true
+          coords = self.normalize_point( v.position, bounds_info )
+          vertex_items << {
+            :edge => edge,
+            :edge_pid => edge_pid,
+            :end_idx => end_idx,
+            :nx => coords[:nx],
+            :ny => coords[:ny],
+            :nz => coords[:nz]
+          }
         end
+      end
 
-        mod = Sketchup.active_model
-        sel = mod.selection
-
-        toolname = "Move Vertices by Image"
-
-        # Get all selected edges (and faces if we have some)
-        all_edges = sel.grep( Sketchup::Edge )
-        all_faces = sel.grep( Sketchup::Face )
-
-        if all_edges.empty?
-            UI.messagebox "Select several edges (and faces if connected) first (their vertices will be moved)."
-            return
+      self.launch_live_dialog(
+        :model => mod,
+        :toolname => toolname,
+        :method_key => __method__.to_s,
+        :html_file => "vertices_by_image.html",
+        :preferences_key => "AS_ScaleBy_VerticesByImage",
+        :items => vertex_items,
+        :max_dim => bounds_info[:max_dim],
+        :defaults => [ "0", "0", "1'", "RED-GREEN (x-y)", "No" ],
+        :use_undo_preview => true,
+        :width => 360,
+        :height => 535,
+        :apply_proc => lambda { |state, params| self.apply_vertices_by_image( state, params ) },
+        :cancel_proc => lambda do |state|
+          self.undo_preview_if_needed( state )
+          Sketchup.status_text = "#{state[:toolname]} | Cancelled"
         end
+      )
+    end # vertices_by_image
 
-        bounds_info = self.compute_bounds_info( all_edges + all_faces )
-        seen_verts = {}
-        vertex_items = []
 
-        all_edges.each do |edge|
-            edge_pid = edge.persistent_id
-            [ [ edge.start, 0 ], [ edge.end, 1 ] ].each do |v, end_idx|
-                next if seen_verts[v]
-                seen_verts[v] = true
-                coords = self.normalize_point( v.position, bounds_info )
-                vertex_items << {
-                  :edge => edge,
-                  :edge_pid => edge_pid,
-                  :end_idx => end_idx,
-                  :nx => coords[:nx],
-                  :ny => coords[:ny],
-                  :nz => coords[:nz]
-                }
-            end
-        end
-
-        self.launch_image_live_dialog(
-          :model => mod,
-          :toolname => toolname,
-          :method_key => __method__.to_s,
-          :html_file => "vertices_by_image.html",
-          :preferences_key => "AS_ScaleBy_VerticesByImage",
-          :items => vertex_items,
-          :max_dim => bounds_info[:max_dim],
-          :defaults => [ "0", "0", "1'", "RED-GREEN (x-y)", "No" ],
-          :use_undo_preview => true,
-          :width => 360,
-          :height => 535,
-          :apply_proc => lambda { |state, params| self.apply_vertices_by_image( state, params ) },
-          :cancel_proc => lambda do |state|
-            self.undo_preview_if_needed( state )
-            Sketchup.status_text = "#{state[:toolname]} | Cancelled"
-          end
-        )
-
-    end  # vertices_by_image    
-    
-    
     # ==================
-    
-    
-    def self.scale_by_math_power
+
+
     # Scale objects based on a power equation (live-edit via dialog)
+    def self.scale_by_math_power
+      if Sketchup.version.to_i < 17
+        UI.messagebox "This tool works only with SketchUp 2017 and newer."
+        return
+      end
 
-        if Sketchup.version.to_i < 17
-            UI.messagebox "This tool works only with SketchUp 2017 and newer."
-            return
-        end
+      mod = Sketchup.active_model
+      toolname = "Transform Objects by Power Equation"
 
-        mod = Sketchup.active_model
-        toolname = "Transform Objects by Power Equation"
+      collected = self.collect_object_states( mod.selection )
+      unless collected
+        UI.messagebox "Select several objects (groups or component instances) first."
+        return
+      end
 
-        collected = self.collect_object_states( mod.selection )
-        unless collected
-            UI.messagebox "Select several objects (groups or component instances) first."
-            return
-        end
+      bounds_info = collected[:bounds_info]
+      active_axes = {
+        :x => bounds_info[:x_dim].abs > 1.0e-6,
+        :y => bounds_info[:y_dim].abs > 1.0e-6,
+        :z => bounds_info[:z_dim].abs > 1.0e-6
+      }
 
-        bounds_info = collected[:bounds_info]
-        active_axes = {
-          :x => bounds_info[:x_dim].abs > 1.0e-6,
-          :y => bounds_info[:y_dim].abs > 1.0e-6,
-          :z => bounds_info[:z_dim].abs > 1.0e-6
-        }
-
-        self.launch_image_live_dialog(
-          :model => mod,
-          :toolname => toolname,
-          :method_key => __method__.to_s,
-          :html_file => "scale_by_math_power.html",
-          :preferences_key => "AS_ScaleBy_MathPower",
-          :require_image => false,
-          :items => collected[:items],
-          :bounds_info => bounds_info,
-          :max_dim => bounds_info[:max_dim],
-          :defaults => [ "Uniform Scaling", "1", "2", "2", "1", "2", "2", "0", "0", "0", "0" ],
-          :extra_init => { :transforms => TRANSFORMATION_TYPES, :active_axes => active_axes },
-          :use_undo_preview => false,
-          :width => 370,
-          :height => 565,
-          :apply_proc => lambda { |state, params| self.apply_scale_by_math_power( state, params ) },
-          :cancel_proc => lambda { |state| self.restore_scale_by_image( state ) }
-        )
-
-    end  # scale_by_math_power
+      self.launch_live_dialog(
+        :model => mod,
+        :toolname => toolname,
+        :method_key => __method__.to_s,
+        :html_file => "scale_by_math_power.html",
+        :preferences_key => "AS_ScaleBy_MathPower",
+        :require_image => false,
+        :items => collected[:items],
+        :bounds_info => bounds_info,
+        :max_dim => bounds_info[:max_dim],
+        :defaults => [ "Uniform Scaling", "1", "2", "2", "1", "2", "2", "0", "0", "0", "0" ],
+        :extra_init => { :transforms => TRANSFORMATION_TYPES, :active_axes => active_axes },
+        :use_undo_preview => false,
+        :width => 370,
+        :height => 565,
+        :apply_proc => lambda { |state, params| self.apply_scale_by_math_power( state, params ) },
+        :cancel_proc => lambda { |state| self.restore_scale_by_image( state ) }
+      )
+    end # scale_by_math_power
 
 
     # ==================
 
 
-    def self.scale_by_math_sine
     # Scale objects based on a sine/cosine equation (live-edit via dialog)
+    def self.scale_by_math_sine
+      if Sketchup.version.to_i < 17
+        UI.messagebox "This tool works only with SketchUp 2017 and newer."
+        return
+      end
 
-        if Sketchup.version.to_i < 17
-            UI.messagebox "This tool works only with SketchUp 2017 and newer."
-            return
-        end
+      mod = Sketchup.active_model
+      toolname = "Transform Objects by Sine/Cosine Equation"
 
-        mod = Sketchup.active_model
-        toolname = "Transform Objects by Sine/Cosine Equation"
+      collected = self.collect_object_states( mod.selection )
+      unless collected
+        UI.messagebox "Select several objects (groups or component instances) first."
+        return
+      end
 
-        collected = self.collect_object_states( mod.selection )
-        unless collected
-            UI.messagebox "Select several objects (groups or component instances) first."
-            return
-        end
+      bounds_info = collected[:bounds_info]
+      active_axes = {
+        :x => bounds_info[:x_dim].abs > 1.0e-6,
+        :y => bounds_info[:y_dim].abs > 1.0e-6,
+        :z => bounds_info[:z_dim].abs > 1.0e-6
+      }
 
-        bounds_info = collected[:bounds_info]
-        active_axes = {
-          :x => bounds_info[:x_dim].abs > 1.0e-6,
-          :y => bounds_info[:y_dim].abs > 1.0e-6,
-          :z => bounds_info[:z_dim].abs > 1.0e-6
-        }
-
-        self.launch_image_live_dialog(
-          :model => mod,
-          :toolname => toolname,
-          :method_key => __method__.to_s,
-          :html_file => "scale_by_math_sine.html",
-          :preferences_key => "AS_ScaleBy_MathSine",
-          :require_image => false,
-          :items => collected[:items],
-          :bounds_info => bounds_info,
-          :max_dim => bounds_info[:max_dim],
-          :defaults => [ "Uniform Scaling", "Sine", "1", "1", "1", "1", "0", "0", "0" ],
-          :extra_init => { :transforms => TRANSFORMATION_TYPES, :active_axes => active_axes },
-          :use_undo_preview => false,
-          :width => 370,
-          :height => 585,
-          :apply_proc => lambda { |state, params| self.apply_scale_by_math_sine( state, params ) },
-          :cancel_proc => lambda { |state| self.restore_scale_by_image( state ) }
-        )
-
-    end  # scale_by_math_sine    
+      self.launch_live_dialog(
+        :model => mod,
+        :toolname => toolname,
+        :method_key => __method__.to_s,
+        :html_file => "scale_by_math_sine.html",
+        :preferences_key => "AS_ScaleBy_MathSine",
+        :require_image => false,
+        :items => collected[:items],
+        :bounds_info => bounds_info,
+        :max_dim => bounds_info[:max_dim],
+        :defaults => [ "Uniform Scaling", "Sine", "1", "1", "1", "1", "0", "0", "0" ],
+        :extra_init => { :transforms => TRANSFORMATION_TYPES, :active_axes => active_axes },
+        :use_undo_preview => false,
+        :width => 370,
+        :height => 585,
+        :apply_proc => lambda { |state, params| self.apply_scale_by_math_sine( state, params ) },
+        :cancel_proc => lambda { |state| self.restore_scale_by_image( state ) }
+      )
+    end # scale_by_math_sine
 
 
     # ==================
-    
-    
+
+
     # Register shared footer link callbacks on an HtmlDialog
     def self.register_footer_callbacks( dlg )
       dlg.add_action_callback( "open_website" ) do |_ctx|
@@ -1464,99 +1496,115 @@ module AS_Extensions
       dlg.add_action_callback( "open_support" ) do |_ctx|
         UI.openURL( "https://alexschreyer.net/support" )
       end
-    end
+    end # register_footer_callbacks
 
 
-    def self.show_url( title , url )
-    # Show website either as a WebDialog or HtmlDialog
-    
-      if Sketchup.version.to_f < 17 then   # Use old dialog
-        @dlg = UI::WebDialog.new( title , true ,
-          title.gsub(/\s+/, "_") , 1000 , 600 , 100 , 100 , true);
-        @dlg.navigation_buttons_enabled = false
-        @dlg.set_url( url )
-        @dlg.show      
-      else   #Use new dialog
-        @dlg = UI::HtmlDialog.new( { :dialog_title => title, :width => 1000, :height => 600,
-          :style => UI::HtmlDialog::STYLE_DIALOG, :preferences_key => title.gsub(/\s+/, "_") } )
-        @dlg.set_url( url )
-        @dlg.show
-        @dlg.center
-      end  
-    
-    end    
+    # ==================
 
 
+    # Show website in an internal HtmlDialog (reusing an open dialog if visible)
+    def self.show_url( title, url )
+      if @help_dlg && @help_dlg.visible?
+        @help_dlg.set_url( url )
+        @help_dlg.bring_to_front
+        return
+      end
+
+      dlg = UI::HtmlDialog.new(
+        :dialog_title => title,
+        :width => 1000,
+        :height => 600,
+        :style => UI::HtmlDialog::STYLE_DIALOG,
+        :preferences_key => title.gsub( /\s+/, "_" )
+      )
+      @help_dlg = dlg
+      dlg.set_on_closed do
+        @help_dlg = nil if @help_dlg == dlg
+      end
+      dlg.set_url( url )
+      dlg.show
+      dlg.center
+    end # show_url
+
+
+    # ==================
+
+
+    # Open extension documentation page in internal dialog
     def self.show_help
-    # Browse news using webdialog
-    
-      show_url( @exttitle , "https://alexschreyer.net/projects/scale-by-image-equation-tools-extension-for-sketchup/" ) 
-
+      self.show_url( @exttitle, "https://alexschreyer.net/projects/scale-by-image-equation-tools-extension-for-sketchup/" )
     end # show_help
 
 
     # ==================
 
 
+    # Reset saved extension settings to defaults after user confirmation
+    def self.reset_settings
+      res = UI.messagebox( "Reset all #{@exttitle} settings to their defaults?", MB_YESNO )
+      return unless res == IDYES
+
+      SETTING_KEYS.each do |key|
+        Sketchup.write_default( @extname, key, nil )
+      end
+      Sketchup.status_text = "#{@exttitle} | Settings reset to defaults"
+    end # reset_settings
+
+
+    # ==================
+
+
     if !file_loaded?(__FILE__)
+      tools = []
+      tools << [ "Transform Objects by Image", "scale_by_image", "Select several objects (groups or component instances) first, then choose an image to live-edit transformations." ]
+      tools << [ "Transform Objects by Attractors", "scale_by_attractor", "Select several objects (groups or component instances) first, then add/remove/move attractors and live-edit parameters." ]
+      tools << [ "Transform Objects by Power Equation", "scale_by_math_power", "Select several objects (groups or component instances) first to live-edit power equation transformations." ]
+      tools << [ "Transform Objects by Sine/Cosine Equation", "scale_by_math_sine", "Select several objects (groups or component instances) first to live-edit sine/cosine transformations." ]
+      tools << [ "", "", "" ]
+      tools << [ "Push/Pull Faces by Image", "pushpull_by_image", "Select several faces first, then choose an image to live-edit extrusions." ]
+      tools << [ "Move Vertices by Image", "vertices_by_image", "Select several edges (and faces if connected) first, then choose an image to live-edit vertex motion." ]
 
-        tools = []
-        tools << [ "Transform Objects by Image" , "scale_by_image" , "Select several objects (groups or component instances) first, then choose an image to live-edit transformations." ]
-        tools << [ "Transform Objects by Attractors" , "scale_by_attractor" , "Select several objects (groups or component instances) first, then add/remove/move attractors and live-edit parameters." ]
-        tools << [ "Transform Objects by Power Equation" , "scale_by_math_power" , "Select several objects (groups or component instances) first to live-edit power equation transformations." ]
-        tools << [ "Transform Objects by Sine/Cosine Equation" , "scale_by_math_sine" , "Select several objects (groups or component instances) first to live-edit sine/cosine transformations." ]
-        tools << [ "" , "" , "" ]
-        tools << [ "Push/Pull Faces by Image" , "pushpull_by_image" , "Select several faces first, then choose an image to live-edit extrusions." ]
-        tools << [ "Move Vertices by Image" , "vertices_by_image" , "Select several edges (and faces if connected) first, then choose an image to live-edit vertex motion." ]
+      # Add to the SketchUp Tools menu and create a toolbar
+      menu = UI.menu( "Tools" ).add_submenu( @exttitle )
+      toolbar = UI::Toolbar.new( @exttitle )
 
-        # Add to the SketchUp Extensions menu and create a toolbar
-        menu = UI.menu( "Tools" ).add_submenu( @exttitle )
-        toolbar = UI::Toolbar.new @exttitle 
-        
-        # Get icon file extension
-        sm = lg = ""    
-        RUBY_PLATFORM =~ /darwin/ ? ext = "pdf" : ext = "svg"
-        if Sketchup.version.to_i < 16  
-            ext = "png"
-            sm = "_sm"
-            lg = "_lg"
-        end     
-        
-        # Add them all to menu and toolbar
-        tools.each { |t|
-        
-            if ( t[0] != "" )
+      # Get icon file extension
+      sm = lg = ""
+      ext = ( RUBY_PLATFORM =~ /darwin/ ) ? "pdf" : "svg"
+      if Sketchup.version.to_i < 16
+        ext = "png"
+        sm = "_sm"
+        lg = "_lg"
+      end
 
-                cmd = UI::Command.new( t[0] ) { self.send( t[1] ) }
-                cmd.small_icon = File.join( @extdir , @extname , "icons" , t[1] + "#{sm}.#{ext}")
-                cmd.large_icon = File.join( @extdir , @extname , "icons" , t[1] + "#{lg}.#{ext}")
-                cmd.tooltip = t[0]
-                cmd.status_bar_text = t[2]
-                menu.add_item cmd
-                toolbar.add_item cmd    
-                
-            else
-            
-                menu.add_separator
-                toolbar.add_separator
-            
-            end
+      # Add them all to menu and toolbar
+      tools.each do |t|
+        if t[0] != ""
+          cmd = UI::Command.new( t[0] ) { self.send( t[1] ) }
+          cmd.small_icon = File.join( @extdir, @extname, "icons", t[1] + "#{sm}.#{ext}" )
+          cmd.large_icon = File.join( @extdir, @extname, "icons", t[1] + "#{lg}.#{ext}" )
+          cmd.tooltip = t[0]
+          cmd.status_bar_text = t[2]
+          menu.add_item( cmd )
+          toolbar.add_item( cmd )
+        else
+          menu.add_separator
+          toolbar.add_separator
+        end
+      end
 
-        }        
+      # Support and maintenance links
+      menu.add_separator
+      menu.add_item( "Help" ) { self.show_help }
+      menu.add_item( "Support this Extension" ) { UI.openURL( "https://alexschreyer.net/support" ) }
+      menu.add_item( "Reset Extension Settings" ) { self.reset_settings }
 
-        # And a link to get help only to the menu
-        menu.add_separator
-        menu.add_item( "Help" ) { self.show_help }
-        menu.add_item( "Support This Extension" ) { UI.openURL( "https://alexschreyer.net/support" ) }
-        
-        
-        # Don't forget to show the toolbar
-        toolbar.show
+      # Restore toolbar visibility state
+      toolbar.restore
 
-        # Let Ruby know we have loaded this file
-        file_loaded(__FILE__)
-
-    end # if
+      # Let Ruby know we have loaded this file
+      file_loaded(__FILE__)
+    end # if !file_loaded?
 
 
     # ==================
